@@ -102,9 +102,22 @@ function gift(x, z, s, col, rib, ry) {
   const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.51, 0.62), rm); r2.position.y = 0.25; g.add(r2);
   for (const sg of [-1, 1]) { const b = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 10, 20), rm); b.position.set(sg * 0.09, 0.56, 0); b.rotation.set(0, Math.PI / 2, sg * 0.6); g.add(b); }
 }
-gift(-1.5, 0.9, 1.0, 0x16804a, 0xb6f36a, 0.4); gift(-1.1, 1.65, 0.6, 0xd8344a, 0xffd24a, -0.3);
-gift(1.55, 0.8, 0.85, 0xd8344a, 0xffd24a, -0.5); gift(1.2, 1.6, 0.55, 0xb6f36a, 0x0a281d, 0.2);
-
+gift(-2.6, -1.6, 0.95, 0x16804a, 0xb6f36a, 0.4); gift(-1.9, -2.5, 0.6, 0xd8344a, 0xffd24a, -0.3); gift(-2.8, 0.5, 0.8, 0xd8344a, 0xffd24a, 0.6);
+gift(2.6, 0.5, 0.85, 0xb6f36a, 0x0a281d, -0.4); gift(1.7, -3.4, 0.7, 0x16804a, 0xb6f36a, 0.3);
+// muñeco de nieve
+{
+  const g = new THREE.Group(); g.position.set(2.75, 0, -2.6); g.scale.setScalar(0.9); g.rotation.y = -0.5; scene.add(g);
+  for (const [r, y] of [[0.7, 0.62], [0.5, 1.6], [0.36, 2.3]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 24), snowMat); m.position.y = y; m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  const coal = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), coal); e.position.set(0.12 * sx, 2.4, 0.31); g.add(e); }
+  for (const y of [1.8, 1.6, 1.4]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), coal); b.position.set(0, y, 0.48 - Math.abs(y - 1.6) * 0.25); g.add(b); }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.35, 16), new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5 }));
+  nose.position.set(0, 2.3, 0.5); nose.rotation.x = Math.PI / 2; g.add(nose);
+  const sc = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 12, 40), new THREE.MeshStandardMaterial({ color: 0xd8344a, roughness: 0.9 }));
+  sc.position.y = 1.98; sc.rotation.x = Math.PI / 2; g.add(sc);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 24), coal); hat.position.y = 2.75; g.add(hat);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 24), coal); brim.position.y = 2.59; g.add(brim);
+}
 // luces desenfocadas (bokeh), estrellas y luna
 const bokeh = [], bc = [0xffcf6e, 0xff7a59, 0xb6f36a, 0x8fd6ff, 0xffe9c2];
 for (let i = 0; i < 26; i++) {
@@ -226,9 +239,10 @@ for (const sx of [-1, 1]) {
 // patitas
 const footM = new THREE.MeshPhysicalMaterial({ color: COL.orange, roughness: 0.4, clearcoat: 0.4 });
 const toe = new THREE.CapsuleGeometry(0.065, 0.16, 8, 16);
-for (const sx of [-1, 1]) for (const a of [-0.5, 0, 0.5]) {
-  const t = add(B, toe, footM, [0.34 * sx + Math.sin(a) * 0.12, 0.065, 0.58 + Math.cos(a) * 0.12]);
-  t.rotation.set(Math.PI / 2, a, 0, 'YXZ');
+const feet = [];
+for (const sx of [-1, 1]) {
+  const f = new THREE.Group(); f.position.set(0.34 * sx, 0, 0.58); squash.add(f); feet.push(f);
+  for (const a of [-0.5, 0, 0.5]) { const t = add(f, toe, footM, [Math.sin(a) * 0.12, 0.065, Math.cos(a) * 0.12]); t.rotation.set(Math.PI / 2, a, 0, 'YXZ'); }
 }
 // bufanda tejida con nudo y puntas
 const knit = canvasTex(256, 64, (g, w, h) => {
@@ -293,7 +307,24 @@ window.setup = (cfg) => { CFG = cfg; };
 const jump = (x, s, d, h) => { const u = (x - s) / d; return (u > 0 && u < 1) ? h * 4 * u * (1 - u) : 0; };
 const spring = (x, s) => { const u = x - s; return u > 0 ? Math.exp(-u * 7) * Math.cos(u * 22) : 0; };
 const BLINKS = [1.6, 4.4, 6.0, 8.9, 11.6, 14.6, 16.2];
-
+// lugares por donde camina Lucho
+const SPOT = { A: [-1.3, -0.9], B: [0, 0.5], C: [1.1, -1.0], D: [0, 0] };
+function keys() {
+  const c = CFG.cues;
+  return [[-99, SPOT.A], [c.walk1s, SPOT.A], [c.walk1e, SPOT.B], [c.walk2s, SPOT.B], [c.walk2e, SPOT.C], [c.walk3s, SPOT.C], [c.walk3e, SPOT.D]];
+}
+function pathAt(a) {   // posición (x, z) y distancia recorrida
+  const K = keys(); let dist = 0;
+  for (let i = 1; i < K.length; i++) {
+    const [t0, p0] = K[i - 1], [t1, p1] = K[i], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    if (a <= t1) {
+      const u = len > 0 ? smooth(0, 1, (a - t0) / (t1 - t0)) : 0;
+      return { x: lerp(p0[0], p1[0], u), z: lerp(p0[1], p1[1], u), dist: dist + len * u };
+    }
+    dist += len;
+  }
+  const p = K[K.length - 1][1]; return { x: p[0], z: p[1], dist };
+}
 function heightAt(t) {
   const c = CFG.cues, a = t - CFG.lead, FALL = 0.6;
   let y = t < FALL ? 5 * (1 - (t / FALL) ** 2) : 0;
@@ -303,47 +334,55 @@ function heightAt(t) {
 
 window.renderAt = (t, boca) => {
   const c = CFG.cues, L = CFG.lead, a = t - L, FALL = 0.6, o = clamp(boca * 1.1);
+  // caminar
+  const P = pathAt(a), P0 = pathAt(a - 0.05), P1 = pathAt(a + 0.05);
+  const dx = P1.x - P0.x, dz = P1.z - P0.z, speed = Math.hypot(dx, dz) / 0.1;
+  const walk = smooth(0.05, 0.45, speed), ph = P.dist / 0.3 * Math.PI;
   // posición, saltos y aplastar/estirar
   const y = heightAt(t), vel = (heightAt(t + 1 / 30) - heightAt(t - 1 / 30)) * 15;
   let sy = 1, sx = 1;
   if (t < FALL) { sy = 1.12; sx = 0.92; }
-  let sq = spring(t, FALL);
+  let sq = spring(t, FALL) + 0.35 * (spring(a, c.walk1e) + spring(a, c.walk2e) + spring(a, c.walk3e));
   for (const [s, d] of CFG.hops) { sq += spring(a, c[s] + d); if (a > c[s] && a < c[s] + d) { sy *= 1.07; sx *= 0.95; } }
   sy *= 1 - 0.2 * sq; sx *= 1 + 0.12 * sq;
   sy *= 1 + 0.015 * Math.sin(t * TAU * 0.9) + 0.02 * o; sx *= 1 - 0.008 * Math.sin(t * TAU * 0.9);
-  lucho.position.y = y + (t > FALL ? 0.03 * Math.sin(t * TAU * 1.1) : 0);
+  lucho.position.set(P.x, y + (t > FALL ? 0.03 * Math.sin(t * TAU * 1.1) * (1 - walk) : 0) + 0.06 * Math.abs(Math.cos(ph)) * walk, P.z);
   squash.scale.set(sx, sy, sx);
   const fe = c.felices, spinU = smooth(0, 1, (a - fe - 0.05) / 0.8);
-  lucho.rotation.y = 0.16 * Math.sin(t * TAU * 0.16 + 0.8) + spinU * TAU;
+  const yawWalk = Math.atan2(dx, Math.abs(dz) + 0.25) * 0.85 * walk;
+  lucho.rotation.y = 0.16 * Math.sin(t * TAU * 0.16 + 0.8) * (1 - walk) + yawWalk + spinU * TAU;
   const wVol = win(a, c.volvemos, c.volvemosEnd), wDes = win(a, c.descansa, c.descansaEnd);
-  tilt.rotation.z = 0.06 * Math.sin(t * TAU * 0.42) + 0.04 * o * Math.sin(t * 9);
-  tilt.rotation.x = 0.1 * wVol * (1 + 0.5 * Math.sin(a * TAU * 2.2)) - 0.08 * wDes + 0.04 * o;
+  tilt.rotation.z = 0.06 * Math.sin(t * TAU * 0.42) * (1 - walk) + 0.04 * o * Math.sin(t * 9) + 0.13 * Math.sin(ph) * walk;
+  tilt.rotation.x = 0.1 * wVol * (1 + 0.5 * Math.sin(a * TAU * 2.2)) - 0.08 * wDes + 0.04 * o + 0.05 * walk;
+  // patitas: pasitos alternados
+  feet[0].position.z = 0.58 + 0.16 * Math.sin(ph) * walk; feet[0].position.y = 0.09 * Math.max(0, Math.cos(ph)) * walk;
+  feet[1].position.z = 0.58 - 0.16 * Math.sin(ph) * walk; feet[1].position.y = 0.09 * Math.max(0, -Math.cos(ph)) * walk;
   // alas
   const wFall = 1 - smooth(FALL - 0.1, FALL + 0.25, t), flap = Math.sin(t * 32) * 0.45;
   const w1 = win(a, 0.0, c.wave1End), w2 = win(a, c.nos, c.nosEnd), wS = win(a, c.disfruta, c.disfrutaEnd);
   const wF = win(a, c.recarga, c.recargaEnd), wFF = win(a, fe, 99, 0.2);
-  let rR = 0.14 + 0.03 * Math.sin(t * 3), rL = 0.14 + 0.03 * Math.sin(t * 3 + 1);
+  let rR = 0.14 + 0.03 * Math.sin(t * 3) + 0.3 * walk * (0.5 + 0.5 * Math.sin(ph)), rL = 0.14 + 0.03 * Math.sin(t * 3 + 1) + 0.3 * walk * (0.5 - 0.5 * Math.sin(ph));
   rR += wFall * (1.7 + flap); rL += wFall * (1.7 + flap);
   rR += w1 * (2.1 + 0.4 * Math.sin(a * 15));
   rL += w2 * (2.1 + 0.4 * Math.sin(a * 15));
   rR += wS * (0.8 + 0.12 * Math.sin(a * 4)); rL += wS * (0.8 + 0.12 * Math.sin(a * 4 + 1));
-  rR += wF * (1.5 + 0.15 * Math.sin(a * 10)); rL += wF * (1.5 + 0.15 * Math.sin(a * 10 + 1));
+  rR += wF * (1.2 + 0.15 * Math.sin(a * 10)); rL += wF * (1.2 + 0.15 * Math.sin(a * 10 + 1));
   rR += wFF * (2.3 + 0.32 * Math.sin(a * 16)); rL += wFF * (2.3 + 0.32 * Math.sin(a * 16 + 1.5));
   wings[1].rotation.z = rR; wings[0].rotation.z = -rL;
   wings[1].rotation.x = -0.25 * (w1 + wFF); wings[0].rotation.x = -0.25 * (w2 + wFF);
   // pico
-  lowerPivot.position.y = -0.03 - 0.1 * o; lowerPivot.rotation.x = 0.4 * o;
-  mouthIn.scale.y = 0.015 + 0.085 * o; mouthIn.position.y = -0.1 - 0.05 * o;
-  // ojos: parpadeo y ojos felices al "descansa" y al final
+  lowerPivot.position.y = -0.12 - 0.08 * o; lowerPivot.rotation.x = 0.35 * o;
+  mouthIn.scale.y = 0.015 + 0.075 * o; mouthIn.position.y = -0.16 - 0.04 * o;
+  // ojos: parpadeo y ojos relajados al "descansa"
   let bl = 0;
   for (const b of BLINKS) bl = Math.max(bl, 1 - Math.abs(t - b) / 0.09);
   const lidRot = lerp(-1.1, 1.55, Math.max(bl, 0.6 * wDes));
   for (const l of lids) l.rotation.x = lidRot;
   for (const b of brows) b.m.position.y = b.y + 0.035 * o + 0.05 * (w1 + w2 + wFF) - 0.03 * wDes;
-  blob.position.x = lucho.position.x; blob.scale.setScalar(1 / (1 + 0.45 * y)); blob.material.opacity = 1 / (1 + 0.8 * y);
+  blob.position.set(P.x, 0.012, P.z); blob.scale.setScalar(1 / (1 + 0.45 * y)); blob.material.opacity = 1 / (1 + 0.8 * y);
   // borla y bufanda
-  tas.rotation.z = 0.12 * Math.sin(t * 3.1) + clamp(vel * 0.08, -0.6, 0.6); tas.rotation.x = 0.1 * Math.sin(t * 2.3);
-  tail.rotation.z = 0.08 * Math.sin(t * 2.5) - clamp(vel * 0.04, -0.3, 0.3); tail.rotation.x = -0.12 + 0.07 * Math.sin(t * 1.9);
+  tas.rotation.z = 0.12 * Math.sin(t * 3.1) + clamp(vel * 0.08, -0.6, 0.6) + 0.15 * Math.sin(ph) * walk; tas.rotation.x = 0.1 * Math.sin(t * 2.3);
+  tail.rotation.z = 0.08 * Math.sin(t * 2.5) - clamp(vel * 0.04, -0.3, 0.3) - 0.12 * Math.sin(ph) * walk; tail.rotation.x = -0.12 + 0.07 * Math.sin(t * 1.9);
   // confeti
   const ct = a - (fe + 0.35);
   for (const p of conf) {
@@ -351,7 +390,7 @@ window.renderAt = (t, boca) => {
     if (ct > 0) {
       let px = 0, py = 3.0, pz = 0.4, vy = p.vy; const dt = 1 / 60, n = Math.floor(ct / dt);
       for (let i = 0; i < n; i++) { vy = Math.max(vy - 7 * dt, -1.1); px += p.vx * dt * Math.exp(-i * dt * 1.2); py += vy * dt; pz += p.vz * dt * Math.exp(-i * dt * 1.2); }
-      p.m.position.set(px + 0.08 * Math.sin(ct * 5 + p.rx), Math.max(py, 0.02), pz);
+      p.m.position.set(SPOT.D[0] + px + 0.08 * Math.sin(ct * 5 + p.rx), Math.max(py, 0.02), SPOT.D[1] + pz);
       p.m.rotation.set(p.rx + ct * 6, p.ry + ct * 4, p.rz + ct * 5);
     }
   }
@@ -365,10 +404,10 @@ window.renderAt = (t, boca) => {
     sp[3 * i] = s.x + s.a * Math.sin(t * s.f + s.ph); sp[3 * i + 1] = yy; sp[3 * i + 2] = s.z;
   }
   sgeo.attributes.position.needsUpdate = true;
-  // cámara: se acerca poco a poco y se mueve de lado
-  const u = smooth(0, 1, t / CFG.total), d = lerp(12.6, 11.3, u);
-  camera.position.set(0.6 * Math.sin(t * TAU * 0.05 + 0.4), 1.85 + 0.08 * Math.sin(t * 0.7) - 0.04 * sq, d);
-  camera.lookAt(0, 1.5 + y * 0.3, 0);
+  // cámara: sigue a Lucho con un poquito de retraso y se acerca poco a poco
+  const Q = pathAt(a - 0.3), u = smooth(0, 1, t / CFG.total), d = lerp(12.4, 11.2, u);
+  camera.position.set(0.72 * Q.x + 0.35 * Math.sin(t * TAU * 0.05 + 0.4), 1.85 + 0.08 * Math.sin(t * 0.7) - 0.04 * sq, d + 0.55 * Q.z);
+  camera.lookAt(0.85 * Q.x, 1.5 + y * 0.3, Q.z);
   if (CFG.closeup) { camera.position.set(0.4, 1.9, 6.4); camera.lookAt(0, 1.45, 0); }
   renderer.render(scene, camera);
   return canvas.toDataURL('image/jpeg', 0.92);

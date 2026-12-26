@@ -14,7 +14,7 @@ import lucho_video as LV  # fuentes, limpieza de audio, envolvente y subtítulos
 
 FPS, LEAD, END = 30, 0.8, 2.4
 W, H = 1080, 1920
-HOPS = [["gracias", 0.42, 0.35], ["recarga", 0.4, 0.25], ["felices", 0.85, 1.0]]
+HOPS = [["felices", 0.85, 1.0]]
 
 
 def norm(w):
@@ -35,6 +35,10 @@ def cues_from(words):
         "volvemos": at(words, "volvemos"), "volvemosEnd": at(words, "todo", True),
         "nos": at(words, "nos"), "nosEnd": at(words, "pronto", True),
         "felices": at(words, "felices"),
+        # caminatas: A -> B, B -> C, C -> D
+        "walk1s": at(words, "gracias"), "walk1e": at(words, "año", True),
+        "walk2s": at(words, "recarga"), "walk2e": at(words, "enero", True),
+        "walk3s": at(words, "nos"), "walk3e": at(words, "pronto", True),
     }
 
 

@@ -205,10 +205,26 @@ def subs_from_words(words, offset=0.0, tempo=1.0, max_chars=24):
         res.append((int(round(a * FPS)), int(round(min(nxt, b + 0.6) * FPS)), " ".join(w for w, _, _ in p)))
     return res
 
-def render(out, env, dur, titulo, subs, audio_wav=None, categoria="CONOCE LA CARRERA"):
+def snowflakes(n=60, seed=11):
+    rng = np.random.default_rng(seed)
+    return [dict(x=rng.uniform(0, W), y=rng.uniform(-H, H), v=rng.uniform(60, 150), r=rng.uniform(5, 12),
+                 amp=rng.uniform(10, 40), f=rng.uniform(0.4, 1.1), ph=rng.uniform(0, 6.3), a=int(rng.uniform(90, 200)))
+            for _ in range(n)]
+
+def draw_snow(img, flakes, tt):
+    d = ImageDraw.Draw(img, "RGBA")
+    span = H + 80
+    for s in flakes:
+        y = (s["y"] + s["v"] * tt) % span - 40
+        x = s["x"] + s["amp"] * math.sin(tt * s["f"] + s["ph"])
+        r = s["r"]
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, s["a"]))
+
+def render(out, env, dur, titulo, subs, audio_wav=None, categoria="CONOCE LA CARRERA", nieve=False):
     tmp = tempfile.mkdtemp()
     S = sprites(tmp)
     BG = background()
+    flakes = snowflakes() if nieve else None
     f_pill, f_title, f_sub, f_handle = F(INT_SB, 34), F(POP_B, 74), F(POP_B, 58), F(INT_SB, 46)
     total = int(math.ceil((dur + END) * FPS))
     speak_frames = len(env)
@@ -222,11 +238,13 @@ def render(out, env, dur, titulo, subs, audio_wav=None, categoria="CONOCE LA CAR
                           "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
                           "-pix_fmt", "yuv420p", tmpv], stdin=subprocess.PIPE)
     for fi in range(total):
-        img = BG.copy(); d = ImageDraw.Draw(img)
+        img = BG.copy()
+        tt = fi / FPS
+        if flakes: draw_snow(img, flakes, tt)
+        d = ImageDraw.Draw(img)
         e = env[fi] if fi < speak_frames else 0
         o = 2 if e > 0.55 else (1 if e > 0.2 else 0)
         # ala: saluda al inicio y al final
-        tt = fi / FPS
         if tt < 1.6 or tt > dur + 0.2:
             k = int(round((math.sin(tt * 9) * 0.5 + 0.5) * 4))
         else:
@@ -276,6 +294,7 @@ if __name__ == "__main__":
     ap.add_argument("--voz_personaje", action="store_true", help="sube el tono para que suene a personaje")
     ap.add_argument("--tts", action="store_true", help="audio ya limpio (ElevenLabs): sin reducción de ruido")
     ap.add_argument("--palabras", help="JSON [[palabra, inicio, fin], ...] para subtítulos exactos")
+    ap.add_argument("--nieve", action="store_true", help="copos de nieve cayendo en el fondo (videos navideños)")
     a = ap.parse_args()
     if a.preview:
         rng = np.random.default_rng(7)
@@ -298,5 +317,5 @@ if __name__ == "__main__":
         else:
             text = open(a.guion, encoding="utf-8").read().strip()
             subs = subtitle_timeline(env, text)
-        render(a.out, env, dur, a.titulo, subs, wav, a.categoria)
+        render(a.out, env, dur, a.titulo, subs, wav, a.categoria, nieve=a.nieve)
         os.remove(wav)

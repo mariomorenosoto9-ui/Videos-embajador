@@ -1,0 +1,301 @@
+/* Lucho 3D — escena navideña. Render determinista: window.renderAt(t, boca) dibuja el cuadro del segundo t. */
+const W = 1080, H = 1920, TAU = Math.PI * 2;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(7);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+const win = (x, s, e, f = 0.25) => smooth(s - f, s, x) * (1 - smooth(e, e + f, x));
+const lerp = (a, b, u) => a + (b - a) * u;
+
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const glow = canvasTex(128, 128, (g, w, h) => {
+  const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,0.75)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, w, h);
+});
+const spriteMat = (color, opacity) => new THREE.SpriteMaterial({ map: glow, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+
+// ---------------- Escena: noche navideña ----------------
+const scene = new THREE.Scene();
+scene.background = canvasTex(8, 512, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#050a20'); gr.addColorStop(0.45, '#121e55'); gr.addColorStop(0.78, '#28397c'); gr.addColorStop(1, '#3a4e95');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+scene.fog = new THREE.Fog(0x24316c, 16, 38);
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 120);
+
+scene.add(new THREE.HemisphereLight(0xa9c1ff, 0x30284a, 1.05));
+const key = new THREE.DirectionalLight(0xffe3bd, 2.5); key.position.set(3.5, 6.5, 6); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 5, bottom: -2, near: 1, far: 22 });
+key.shadow.bias = -0.0005; key.shadow.radius = 5; scene.add(key);
+const rim = new THREE.DirectionalLight(0x8fc8ff, 2.2); rim.position.set(-4, 5, -6); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0xffc27a, 1.0); rim2.position.set(5, 2, -4); scene.add(rim2);
+
+const snowMat = new THREE.MeshStandardMaterial({ color: 0xe9f0ff, roughness: 0.95 });
+const ground = new THREE.Mesh(new THREE.CircleGeometry(45, 64), snowMat);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+for (const [x, z, sx, sy, sz] of [[-4.5, -7, 3.5, 1.1, 3], [5, -8, 4.5, 1.5, 3], [0, -15, 9, 2.4, 4], [-9, -12, 5, 2, 3], [9, -13, 5, 2.6, 3]]) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), snowMat); m.scale.set(sx, sy, sz); m.position.set(x, 0, z); m.receiveShadow = true; scene.add(m);
+}
+
+// foquitos (árboles y guirnalda)
+const bulbs = [];
+const bulbColors = [0xffd27a, 0xff5a4e, 0xb6f36a, 0x8fd6ff, 0xfff1d6];
+function addBulb(parent, pos, color, size = 0.06, glowSize = 0.4) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2 }));
+  m.position.copy(pos); parent.add(m);
+  const s = new THREE.Sprite(spriteMat(color, 0.7)); s.scale.setScalar(glowSize); s.position.copy(pos); parent.add(s);
+  bulbs.push({ m, s, ph: R() * TAU, sp: 1.5 + R() * 3 });
+}
+function makeTree(x, z, s) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.5, 12), new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.9 }));
+  trunk.position.y = 0.25; g.add(trunk);
+  const tm = new THREE.MeshStandardMaterial({ color: 0x0e5c38, roughness: 0.75 });
+  const sm = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.9 });
+  for (const [r, h, y] of [[1.0, 1.3, 0.95], [0.8, 1.1, 1.65], [0.55, 0.9, 2.3]]) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 28), tm); c.position.y = y; c.castShadow = true; g.add(c);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.42, 28), sm); cap.position.y = y + h * 0.29; g.add(cap);
+    for (let k = 0; k < 7; k++) {
+      const a = R() * TAU, yy = y - h * 0.4 + R() * h * 0.3, rr = r * (0.5 - (yy - y) / h) * 1.03;
+      addBulb(g, new THREE.Vector3(Math.cos(a) * rr, yy, Math.sin(a) * rr), bulbColors[(R() * bulbColors.length) | 0], 0.06 / s, 0.42);
+    }
+  }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), new THREE.MeshStandardMaterial({ color: 0xffd24a, emissive: 0xffc53a, emissiveIntensity: 2.5 }));
+  star.position.y = 2.88; g.add(star);
+  const ss = new THREE.Sprite(spriteMat(0xffd27a, 0.9)); ss.scale.setScalar(1.1); ss.position.y = 2.88; g.add(ss);
+  return star;
+}
+const stars3d = [makeTree(-2.2, -3.2, 1.05), makeTree(2.4, -4.2, 1.2), makeTree(-5.5, -10, 1.7), makeTree(6, -11, 1.9)];
+
+// guirnalda de foquitos
+{
+  const pts = [];
+  for (let i = 0; i <= 40; i++) { const u = i / 40; pts.push(new THREE.Vector3(-2.6 + 5.2 * u, 4.45 - 0.6 * (1 - Math.pow(2 * u - 1, 2)), -1.4)); }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.012, 6), new THREE.MeshStandardMaterial({ color: 0x0b1a14, roughness: 0.6 })));
+  for (let i = 1; i < 15; i++) { const p = curve.getPoint(i / 15); p.y -= 0.06; addBulb(scene, p, bulbColors[i % 4], 0.055, 0.5); }
+}
+
+// regalos
+function gift(x, z, s, col, rib, ry) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.scale.setScalar(s); scene.add(g);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+  box.position.y = 0.25; box.castShadow = true; box.receiveShadow = true; g.add(box);
+  const rm = new THREE.MeshStandardMaterial({ color: rib, roughness: 0.35 });
+  const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.51, 0.1), rm); r1.position.y = 0.25; g.add(r1);
+  const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.51, 0.62), rm); r2.position.y = 0.25; g.add(r2);
+  for (const sg of [-1, 1]) { const b = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 10, 20), rm); b.position.set(sg * 0.09, 0.56, 0); b.rotation.set(0, Math.PI / 2, sg * 0.6); g.add(b); }
+}
+gift(-1.5, 0.9, 1.0, 0x16804a, 0xb6f36a, 0.4); gift(-1.1, 1.65, 0.6, 0xd8344a, 0xffd24a, -0.3);
+gift(1.55, 0.8, 0.85, 0xd8344a, 0xffd24a, -0.5); gift(1.2, 1.6, 0.55, 0xb6f36a, 0x0a281d, 0.2);
+
+// luces desenfocadas (bokeh), estrellas y luna
+const bokeh = [], bc = [0xffcf6e, 0xff7a59, 0xb6f36a, 0x8fd6ff, 0xffe9c2];
+for (let i = 0; i < 26; i++) {
+  const s = new THREE.Sprite(spriteMat(bc[i % bc.length], 0.16 + R() * 0.22)); s.scale.setScalar(0.8 + R() * 1.9);
+  s.position.set((R() * 2 - 1) * 5.5, 1.5 + R() * 9, -16 - R() * 4); scene.add(s); bokeh.push({ s, x: s.position.x, y: s.position.y, ph: R() * TAU, o: s.material.opacity });
+}
+const starsBg = [];
+for (let i = 0; i < 90; i++) {
+  const s = new THREE.Sprite(spriteMat(0xffffff, 0.5)); s.scale.setScalar(0.12 + R() * 0.2);
+  s.position.set((R() * 2 - 1) * 9, 6 + R() * 13, -32); scene.add(s); starsBg.push({ s, ph: R() * TAU, sp: 1 + R() * 3 });
+}
+{
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 32, 16), new THREE.MeshBasicMaterial({ color: 0xfff4d8, fog: false }));
+  moon.position.set(3.6, 13.5, -32); scene.add(moon);
+  const mg = new THREE.Sprite(spriteMat(0xfff0c8, 0.55)); mg.scale.setScalar(6); mg.position.copy(moon.position); scene.add(mg);
+}
+
+// nieve
+const NS = 700, sd = [], sp = new Float32Array(NS * 3), sgeo = new THREE.BufferGeometry();
+for (let i = 0; i < NS; i++) sd.push({ x: (R() * 2 - 1) * 6, y: R() * 9, z: -8 + R() * 14, v: 0.35 + R() * 0.6, a: 0.1 + R() * 0.35, f: 0.5 + R() * 1.2, ph: R() * TAU });
+sgeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+scene.add(new THREE.Points(sgeo, new THREE.PointsMaterial({ map: glow, size: 0.1, transparent: true, depthWrite: false, opacity: 0.95, color: 0xffffff })));
+
+// ---------------- Lucho ----------------
+const COL = { green: 0x1d8f52, dark: 0x0a281d, cream: 0xf6f2e7, belly: 0xe6f4e9, orange: 0xf2a33a, lime: 0xb6f36a, wing: 0x177c46, scallop: 0xa9cfb4 };
+const M = (c, r = 0.5, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: 0 }, o));
+const lucho = new THREE.Group(); scene.add(lucho);          // salto y giro
+const squash = new THREE.Group(); lucho.add(squash);        // aplastar y estirar desde los pies
+const tilt = new THREE.Group(); tilt.position.y = 0.35; squash.add(tilt);
+const B = new THREE.Group(); B.position.y = -0.35; tilt.add(B);
+function add(parent, geo, mat, pos, scl, rot) {
+  const m = new THREE.Mesh(geo, mat); if (pos) m.position.set(...pos); if (scl) m.scale.set(...scl); if (rot) m.rotation.set(...rot);
+  m.castShadow = true; parent.add(m); return m;
+}
+const sph = new THREE.SphereGeometry(1, 64, 48);
+const BC = { y: 1.35 }, BR = { x: 1, y: 1.25, z: 0.92 };
+function surf(x, y) {
+  const ny = (y - BC.y) / BR.y, z = BR.z * Math.sqrt(Math.max(0, 1 - x * x / (BR.x * BR.x) - ny * ny));
+  const n = new THREE.Vector3(x / (BR.x * BR.x), (y - BC.y) / (BR.y * BR.y), z / (BR.z * BR.z)).normalize();
+  return { p: new THREE.Vector3(x, y, z), n };
+}
+function orient(obj, p, n) { obj.position.copy(p); obj.lookAt(p.clone().add(n)); }
+
+add(B, sph, M(COL.green, 0.6), [0, 1.35, 0], [1, 1.25, 0.92]);
+add(B, sph, M(COL.belly, 0.85), [0, 0.92, 0.58], [0.62, 0.64, 0.37]);
+for (const [x, y] of [[-0.1, 0.95], [0.1, 0.95], [-0.1, 0.77], [0.1, 0.77], [-0.1, 0.59], [0.1, 0.59]]) {
+  const z = 0.58 + 0.37 * Math.sqrt(Math.max(0, 1 - (x / 0.62) ** 2 - ((y - 0.92) / 0.64) ** 2));
+  const n = new THREE.Vector3(x / 0.384, (y - 0.92) / 0.41, (z - 0.58) / 0.137).normalize();
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.016, 8, 20, Math.PI), M(COL.scallop, 0.8));
+  orient(arc, new THREE.Vector3(x, y, z), n); arc.rotateZ(Math.PI); B.add(arc);
+}
+const eyes = [];
+for (const sx of [-1, 1]) {
+  const { p, n } = surf(0.37 * sx, 1.86);
+  const g = new THREE.Group(); orient(g, p, n); B.add(g);
+  add(g, sph, M(COL.dark, 0.5), [0, 0, -0.03], [0.45, 0.45, 0.12]);
+  add(g, sph, M(COL.cream, 0.7), [0, 0, 0], [0.41, 0.41, 0.14]);
+  const e = new THREE.Group(); e.position.set(-0.03 * sx, -0.01, 0.1); g.add(e);
+  add(e, sph, M(0x0b1712, 0.12), [0, 0, 0], [0.18, 0.21, 0.09]);
+  const hl = M(0xffffff, 0.3, { emissive: 0xffffff, emissiveIntensity: 0.6 });
+  add(e, sph, hl, [0.06, 0.08, 0.075], [0.055, 0.055, 0.03]);
+  add(e, sph, hl, [-0.05, -0.07, 0.07], [0.022, 0.022, 0.015]);
+  eyes.push(e);
+}
+const bk = surf(0, 1.6), beak = new THREE.Group(); orient(beak, bk.p, bk.n); B.add(beak);
+const orangeM = M(COL.orange, 0.4);
+add(beak, new THREE.ConeGeometry(0.13, 0.34, 32), orangeM, [0, -0.04, 0.1], null, [2.55, 0, 0]);
+const mouthIn = add(beak, sph, M(0x3a0f12, 0.6), [0, -0.1, 0.05], [0.085, 0.015, 0.07]);
+const lowerPivot = new THREE.Group(); lowerPivot.position.set(0, -0.03, 0.03); beak.add(lowerPivot);
+add(lowerPivot, new THREE.ConeGeometry(0.085, 0.2, 32), orangeM, [0, -0.07, 0.05], null, [2.75, 0, 0]);
+for (const sx of [-1, 1]) add(B, new THREE.ConeGeometry(0.2, 0.6, 32), M(COL.green, 0.6), [0.55 * sx, 2.42, 0.06], null, [0.1, 0, -0.5 * sx]);
+const wings = [];
+for (const sx of [-1, 1]) {
+  const piv = new THREE.Group(); piv.position.set(0.86 * sx, 1.72, 0.02); B.add(piv);
+  add(piv, sph, M(COL.wing, 0.6), [0.06 * sx, -0.48, 0], [0.24, 0.6, 0.42], [0, 0, 0.08 * sx]);
+  wings.push(piv);
+}
+const toe = new THREE.CapsuleGeometry(0.055, 0.14, 6, 12), footM = M(COL.orange, 0.45);
+for (const sx of [-1, 1]) for (const a of [-0.45, 0, 0.45]) {
+  const t = add(B, toe, footM, [0.33 * sx + Math.sin(a) * 0.1, 0.06, 0.62 + Math.cos(a) * 0.1]);
+  t.rotation.set(Math.PI / 2, a, 0, 'YXZ');
+}
+// bufanda navideña (rayas lima / verde)
+const stripe = canvasTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#0f5a36' : '#b6f36a'; g.fillRect(i * w / 8, 0, w / 8, h); } });
+stripe.wrapS = stripe.wrapT = THREE.RepeatWrapping; stripe.repeat.set(6, 1);
+const scarfM = new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.95 });
+add(B, new THREE.TorusGeometry(1.0, 0.15, 24, 96), scarfM, [0, 1.25, 0], [1.02, 0.97, 1.35], [Math.PI / 2, 0, 0]);
+const tail = new THREE.Group(); tail.position.set(0.42, 1.18, 0.86); B.add(tail);
+const stripeV = stripe.clone(); stripeV.repeat.set(1, 1); stripeV.rotation = Math.PI / 2; stripeV.needsUpdate = true;
+add(tail, new THREE.BoxGeometry(0.27, 0.62, 0.07), new THREE.MeshStandardMaterial({ map: stripeV, roughness: 0.95 }), [0, -0.3, 0]);
+// birrete
+const capG = new THREE.Group(); capG.position.set(0, 2.5, 0.02); capG.rotation.set(-0.06, 0, 0.1); B.add(capG);
+const darkM = M(COL.dark, 0.55), limeM = M(COL.lime, 0.4);
+add(capG, new THREE.CylinderGeometry(0.44, 0.5, 0.28, 48), darkM, [0, 0.06, 0]);
+add(capG, new THREE.BoxGeometry(1.2, 0.07, 1.2), darkM, [0, 0.22, 0], null, [0, Math.PI / 4, 0]);
+add(capG, sph, limeM, [0, 0.27, 0], [0.065, 0.04, 0.065]);
+add(capG, new THREE.CylinderGeometry(0.018, 0.018, 0.84, 8), limeM, [0.42, 0.265, 0], null, [0, 0, Math.PI / 2]);
+const tas = new THREE.Group(); tas.position.set(0.84, 0.26, 0); capG.add(tas);
+add(tas, new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8), limeM, [0, -0.17, 0]);
+add(tas, new THREE.CylinderGeometry(0.04, 0.07, 0.2, 16), M(COL.lime, 0.5), [0, -0.42, 0]);
+
+// confeti para el "¡Felices fiestas!"
+const conf = [], confGeo = new THREE.BoxGeometry(0.07, 0.02, 0.11), confC = [0xb6f36a, 0xff5a4e, 0xffd24a, 0xffffff, 0x8fd6ff];
+for (let i = 0; i < 130; i++) {
+  const c = confC[i % 5], m = new THREE.Mesh(confGeo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.3, roughness: 0.4, side: THREE.DoubleSide }));
+  m.visible = false; scene.add(m);
+  const a = R() * TAU, el = 0.7 + R() * 0.8, s = 3 + R() * 3.2;
+  conf.push({ m, vx: Math.cos(a) * Math.cos(el) * s * 0.6, vy: Math.sin(el) * s, vz: Math.sin(a) * Math.cos(el) * s * 0.35 + 0.5, rx: R() * 12, ry: R() * 12, rz: R() * 12 });
+}
+
+// ---------------- Animación ----------------
+let CFG = null;
+window.setup = (cfg) => { CFG = cfg; };
+const jump = (x, s, d, h) => { const u = (x - s) / d; return (u > 0 && u < 1) ? h * 4 * u * (1 - u) : 0; };
+const spring = (x, s) => { const u = x - s; return u > 0 ? Math.exp(-u * 7) * Math.cos(u * 22) : 0; };
+const BLINKS = [1.6, 4.4, 6.0, 8.9, 11.6, 14.6, 16.2];
+
+function heightAt(t) {
+  const c = CFG.cues, a = t - CFG.lead, FALL = 0.6;
+  let y = t < FALL ? 5 * (1 - (t / FALL) ** 2) : 0;
+  for (const [s, d, h] of CFG.hops) y += jump(a, c[s], d, h);
+  return y;
+}
+
+window.renderAt = (t, boca) => {
+  const c = CFG.cues, L = CFG.lead, a = t - L, FALL = 0.6, o = clamp(boca * 1.1);
+  // posición, saltos y aplastar/estirar
+  const y = heightAt(t), vel = (heightAt(t + 1 / 30) - heightAt(t - 1 / 30)) * 15;
+  let sy = 1, sx = 1;
+  if (t < FALL) { sy = 1.12; sx = 0.92; }
+  let sq = spring(t, FALL);
+  for (const [s, d] of CFG.hops) { sq += spring(a, c[s] + d); if (a > c[s] && a < c[s] + d) { sy *= 1.07; sx *= 0.95; } }
+  sy *= 1 - 0.2 * sq; sx *= 1 + 0.12 * sq;
+  sy *= 1 + 0.015 * Math.sin(t * TAU * 0.9) + 0.02 * o; sx *= 1 - 0.008 * Math.sin(t * TAU * 0.9);
+  lucho.position.y = y + (t > FALL ? 0.03 * Math.sin(t * TAU * 1.1) : 0);
+  squash.scale.set(sx, sy, sx);
+  const fe = c.felices, spinU = smooth(0, 1, (a - fe - 0.05) / 0.8);
+  lucho.rotation.y = 0.16 * Math.sin(t * TAU * 0.16 + 0.8) + spinU * TAU;
+  const wVol = win(a, c.volvemos, c.volvemosEnd), wDes = win(a, c.descansa, c.descansaEnd);
+  tilt.rotation.z = 0.06 * Math.sin(t * TAU * 0.42) + 0.04 * o * Math.sin(t * 9);
+  tilt.rotation.x = 0.1 * wVol * (1 + 0.5 * Math.sin(a * TAU * 2.2)) - 0.08 * wDes + 0.04 * o;
+  // alas
+  const wFall = 1 - smooth(FALL - 0.1, FALL + 0.25, t), flap = Math.sin(t * 32) * 0.45;
+  const w1 = win(a, 0.0, c.wave1End), w2 = win(a, c.nos, c.nosEnd), wS = win(a, c.disfruta, c.disfrutaEnd);
+  const wF = win(a, c.recarga, c.recargaEnd), wFF = win(a, fe, 99, 0.2);
+  let rR = 0.14 + 0.03 * Math.sin(t * 3), rL = 0.14 + 0.03 * Math.sin(t * 3 + 1);
+  rR += wFall * (1.7 + flap); rL += wFall * (1.7 + flap);
+  rR += w1 * (2.1 + 0.4 * Math.sin(a * 15));
+  rL += w2 * (2.1 + 0.4 * Math.sin(a * 15));
+  rR += wS * (0.8 + 0.12 * Math.sin(a * 4)); rL += wS * (0.8 + 0.12 * Math.sin(a * 4 + 1));
+  rR += wF * (1.5 + 0.15 * Math.sin(a * 10)); rL += wF * (1.5 + 0.15 * Math.sin(a * 10 + 1));
+  rR += wFF * (2.3 + 0.32 * Math.sin(a * 16)); rL += wFF * (2.3 + 0.32 * Math.sin(a * 16 + 1.5));
+  wings[1].rotation.z = rR; wings[0].rotation.z = -rL;
+  wings[1].rotation.x = -0.25 * (w1 + wFF); wings[0].rotation.x = -0.25 * (w2 + wFF);
+  // pico
+  lowerPivot.position.y = -0.03 - 0.1 * o; lowerPivot.rotation.x = 0.4 * o;
+  mouthIn.scale.y = 0.015 + 0.085 * o; mouthIn.position.y = -0.1 - 0.05 * o;
+  // ojos: parpadeo y ojos felices al "descansa" y al final
+  let ey = 1;
+  for (const b of BLINKS) ey = Math.min(ey, 1 - 0.92 * Math.max(0, 1 - Math.abs(t - b) / 0.08));
+  ey = Math.min(ey, 1 - 0.5 * wDes);
+  for (const e of eyes) e.scale.y = Math.max(0.08, ey);
+  // borla y bufanda
+  tas.rotation.z = 0.12 * Math.sin(t * 3.1) + clamp(vel * 0.08, -0.6, 0.6); tas.rotation.x = 0.1 * Math.sin(t * 2.3);
+  tail.rotation.z = 0.08 * Math.sin(t * 2.5) - clamp(vel * 0.04, -0.3, 0.3); tail.rotation.x = -0.12 + 0.07 * Math.sin(t * 1.9);
+  // confeti
+  const ct = a - (fe + 0.35);
+  for (const p of conf) {
+    p.m.visible = ct > 0;
+    if (ct > 0) {
+      let px = 0, py = 3.0, pz = 0.4, vy = p.vy; const dt = 1 / 60, n = Math.floor(ct / dt);
+      for (let i = 0; i < n; i++) { vy = Math.max(vy - 7 * dt, -1.1); px += p.vx * dt * Math.exp(-i * dt * 1.2); py += vy * dt; pz += p.vz * dt * Math.exp(-i * dt * 1.2); }
+      p.m.position.set(px + 0.08 * Math.sin(ct * 5 + p.rx), Math.max(py, 0.02), pz);
+      p.m.rotation.set(p.rx + ct * 6, p.ry + ct * 4, p.rz + ct * 5);
+    }
+  }
+  // ambiente
+  for (const b of bulbs) { const k = 0.5 + 0.5 * Math.sin(t * b.sp + b.ph); b.m.material.emissiveIntensity = 1.2 + 1.4 * k; b.s.material.opacity = 0.3 + 0.5 * k; }
+  for (const s of starsBg) s.s.material.opacity = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * s.sp + s.ph));
+  for (const b of bokeh) { b.s.position.x = b.x + 0.25 * Math.sin(t * 0.3 + b.ph); b.s.position.y = b.y + 0.15 * Math.sin(t * 0.25 + b.ph); }
+  for (const s of stars3d) s.rotation.y = t * 1.2;
+  for (let i = 0; i < NS; i++) {
+    const s = sd[i], yy = (((s.y - s.v * t) % 9) + 9) % 9 - 0.2;
+    sp[3 * i] = s.x + s.a * Math.sin(t * s.f + s.ph); sp[3 * i + 1] = yy; sp[3 * i + 2] = s.z;
+  }
+  sgeo.attributes.position.needsUpdate = true;
+  // cámara: se acerca poco a poco y se mueve de lado
+  const u = smooth(0, 1, t / CFG.total), d = lerp(12.6, 11.3, u);
+  camera.position.set(0.6 * Math.sin(t * TAU * 0.05 + 0.4), 1.85 + 0.08 * Math.sin(t * 0.7) - 0.04 * sq, d);
+  camera.lookAt(0, 1.5 + y * 0.3, 0);
+  renderer.render(scene, camera);
+  return canvas.toDataURL('image/jpeg', 0.92);
+};
+window.ready = true;

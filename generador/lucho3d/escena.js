@@ -6,7 +6,7 @@ renderer.setPixelRatio(1);
 renderer.setSize(W, H, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -28,25 +28,25 @@ const glow = canvasTex(128, 128, (g, w, h) => {
 });
 const spriteMat = (color, opacity) => new THREE.SpriteMaterial({ map: glow, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 
-// ---------------- Escena: noche navideña ----------------
+// ---------------- Escena: día nevado y soleado ----------------
 const scene = new THREE.Scene();
 scene.background = canvasTex(8, 512, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, 0, h);
-  gr.addColorStop(0, '#050a20'); gr.addColorStop(0.45, '#121e55'); gr.addColorStop(0.78, '#28397c'); gr.addColorStop(1, '#3a4e95');
+  gr.addColorStop(0, '#5fb4ec'); gr.addColorStop(0.45, '#9fd4f5'); gr.addColorStop(0.75, '#d3ecfb'); gr.addColorStop(1, '#fde9d2');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
-scene.fog = new THREE.Fog(0x24316c, 16, 38);
+scene.fog = new THREE.Fog(0xdcefff, 18, 46);
 const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 120);
 
-scene.add(new THREE.HemisphereLight(0xa9c1ff, 0x30284a, 0.55));
-const key = new THREE.DirectionalLight(0xffe3bd, 2.1); key.position.set(3.5, 6.5, 6); key.castShadow = true;
+scene.add(new THREE.HemisphereLight(0xd6ecff, 0xfff1e0, 0.55));
+const key = new THREE.DirectionalLight(0xfff0d6, 2.4); key.position.set(3.5, 6.5, 6); key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
 Object.assign(key.shadow.camera, { left: -4, right: 4, top: 5, bottom: -2, near: 1, far: 22 });
 key.shadow.bias = -0.0005; key.shadow.radius = 5; scene.add(key);
-const rim = new THREE.DirectionalLight(0x8fc8ff, 2.2); rim.position.set(-4, 5, -6); scene.add(rim);
-const rim2 = new THREE.DirectionalLight(0xffc27a, 1.0); rim2.position.set(5, 2, -4); scene.add(rim2);
+const rim = new THREE.DirectionalLight(0xcfe8ff, 1.3); rim.position.set(-4, 5, -6); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0xffd9a8, 0.7); rim2.position.set(5, 2, -4); scene.add(rim2);
 
-const snowMat = new THREE.MeshStandardMaterial({ color: 0xe9f0ff, roughness: 0.95 });
+const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.95 });
 const ground = new THREE.Mesh(new THREE.CircleGeometry(45, 64), snowMat);
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 for (const [x, z, sx, sy, sz] of [[-4.5, -7, 3.5, 1.1, 3], [5, -8, 4.5, 1.5, 3], [0, -15, 9, 2.4, 4], [-9, -12, 5, 2, 3], [9, -13, 5, 2.6, 3]]) {
@@ -59,7 +59,7 @@ const bulbColors = [0xffd27a, 0xff5a4e, 0xb6f36a, 0x8fd6ff, 0xfff1d6];
 function addBulb(parent, pos, color, size = 0.06, glowSize = 0.4) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2 }));
   m.position.copy(pos); parent.add(m);
-  const s = new THREE.Sprite(spriteMat(color, 0.7)); s.scale.setScalar(glowSize); s.position.copy(pos); parent.add(s);
+  const s = new THREE.Sprite(spriteMat(color, 0.5)); s.scale.setScalar(glowSize * 0.7); s.position.copy(pos); parent.add(s);
   bulbs.push({ m, s, ph: R() * TAU, sp: 1.5 + R() * 3 });
 }
 function makeTree(x, z, s) {
@@ -78,7 +78,7 @@ function makeTree(x, z, s) {
   }
   const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), new THREE.MeshStandardMaterial({ color: 0xffd24a, emissive: 0xffc53a, emissiveIntensity: 2.5 }));
   star.position.y = 2.88; g.add(star);
-  const ss = new THREE.Sprite(spriteMat(0xffd27a, 0.9)); ss.scale.setScalar(1.1); ss.position.y = 2.88; g.add(ss);
+  const ss = new THREE.Sprite(spriteMat(0xffd27a, 0.35)); ss.scale.setScalar(0.8); ss.position.y = 2.88; g.add(ss);
   return star;
 }
 const stars3d = [makeTree(-2.2, -3.2, 1.05), makeTree(2.4, -4.2, 1.2), makeTree(-5.5, -10, 1.7), makeTree(6, -11, 1.9)];
@@ -121,20 +121,10 @@ gift(2.6, 0.5, 0.85, 0xb6f36a, 0x0a281d, -0.4); gift(1.7, -3.4, 0.7, 0x16804a, 0
 // luces desenfocadas (bokeh), estrellas y luna
 const bokeh = [], bc = [0xffcf6e, 0xff7a59, 0xb6f36a, 0x8fd6ff, 0xffe9c2];
 for (let i = 0; i < 26; i++) {
-  const s = new THREE.Sprite(spriteMat(bc[i % bc.length], 0.16 + R() * 0.22)); s.scale.setScalar(0.8 + R() * 1.9);
+  const s = new THREE.Sprite(spriteMat(0xffffff, 0.03 + R() * 0.04)); s.scale.setScalar(0.8 + R() * 1.9);
   s.position.set((R() * 2 - 1) * 5.5, 1.5 + R() * 9, -16 - R() * 4); scene.add(s); bokeh.push({ s, x: s.position.x, y: s.position.y, ph: R() * TAU, o: s.material.opacity });
 }
 const starsBg = [];
-for (let i = 0; i < 90; i++) {
-  const s = new THREE.Sprite(spriteMat(0xffffff, 0.5)); s.scale.setScalar(0.12 + R() * 0.2);
-  s.position.set((R() * 2 - 1) * 9, 6 + R() * 13, -32); scene.add(s); starsBg.push({ s, ph: R() * TAU, sp: 1 + R() * 3 });
-}
-{
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 32, 16), new THREE.MeshBasicMaterial({ color: 0xfff4d8, fog: false }));
-  moon.position.set(3.6, 13.5, -32); scene.add(moon);
-  const mg = new THREE.Sprite(spriteMat(0xfff0c8, 0.55)); mg.scale.setScalar(6); mg.position.copy(moon.position); scene.add(mg);
-}
-
 // nieve
 const NS = 700, sd = [], sp = new Float32Array(NS * 3), sgeo = new THREE.BufferGeometry();
 for (let i = 0; i < NS; i++) sd.push({ x: (R() * 2 - 1) * 6, y: R() * 9, z: -8 + R() * 14, v: 0.35 + R() * 0.6, a: 0.1 + R() * 0.35, f: 0.5 + R() * 1.2, ph: R() * TAU });
@@ -142,9 +132,9 @@ sgeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
 scene.add(new THREE.Points(sgeo, new THREE.PointsMaterial({ map: glow, size: 0.1, transparent: true, depthWrite: false, opacity: 0.95, color: 0xffffff })));
 
 // ---------------- Lucho (modelo 3D) ----------------
-const COL = { green: 0x188a4a, wing: 0x15773f, tip: 0x105f33, brow: 0x0f5a36, dark: 0x0a281d, cream: 0xf7f1e3, belly: 0xe9f5ea, orange: 0xf2a33a, lime: 0xb6f36a };
+const COL = { green: 0x12803f, wing: 0x0f6e36, tip: 0x0b5a2c, brow: 0x0f5a36, dark: 0x0a281d, cream: 0xf7f1e3, belly: 0xe9f5ea, orange: 0xf2a33a, lime: 0xb6f36a };
 const M = (c, r = 0.5, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: 0 }, o));
-const plush = (c, o = {}) => new THREE.MeshPhysicalMaterial(Object.assign({ color: c, roughness: 0.8, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0x9fe3b4) }, o));
+const plush = (c, o = {}) => new THREE.MeshPhysicalMaterial(Object.assign({ color: c, roughness: 0.8, sheen: 0.7, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x7fcf98) }, o));
 const lucho = new THREE.Group(); scene.add(lucho);          // salto y giro
 const squash = new THREE.Group(); lucho.add(squash);        // aplastar y estirar desde los pies
 const tilt = new THREE.Group(); tilt.position.y = 0.35; squash.add(tilt);
@@ -194,7 +184,7 @@ add(B, sph, plush(COL.belly, { map: bellyTex, sheenColor: new THREE.Color(0xffff
 // cara: discos, ojos brillantes con párpados y cejas
 const eyes = [], lids = [], brows = [];
 const creamM = plush(COL.cream, { sheenColor: new THREE.Color(0xffffff), roughness: 0.85 });
-const irisM = new THREE.MeshPhysicalMaterial({ color: 0x1f4a33, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
+const irisM = new THREE.MeshPhysicalMaterial({ color: 0x3f9f68, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
 const pupilM = new THREE.MeshPhysicalMaterial({ color: 0x050c08, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 });
 const hlM = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const lidM = plush(COL.green), browM = plush(COL.brow);
@@ -212,6 +202,7 @@ for (const sx of [-1, 1]) {
   g.updateMatrixWorld(true); e.lookAt(-0.25 * sx, 1.85, 12);   // los dos ojos miran a la cámara
   const br = add(g, new THREE.TorusGeometry(0.2, 0.04, 10, 24, Math.PI * 0.55), browM, [0, 0.31, 0.08], null, [0, 0, Math.PI * 0.225 - 0.1 * sx]);
   brows.push({ m: br, y: 0.31 });
+  add(g, sph, new THREE.MeshStandardMaterial({ color: 0xff9db0, roughness: 0.9, transparent: true, opacity: 0.55 }), [0.2 * sx, -0.3, 0.1], [0.12, 0.07, 0.03]);
   eyes.push(e);
 }
 // pico curvo
@@ -283,7 +274,7 @@ blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012; scene.add(blob);
 {
   const pmrem = new THREE.PMREMGenerator(renderer), env = new THREE.Scene();
   env.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTex(8, 256, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a74c8'); gr.addColorStop(0.5, '#2a3570'); gr.addColorStop(0.6, '#d8c8b0'); gr.addColorStop(1, '#5b4a5e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4f8fc4'); gr.addColorStop(0.5, '#93b6d2'); gr.addColorStop(0.6, '#d9ccb6'); gr.addColorStop(1, '#9aa6b8'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   }) })));
   for (const [c, x, y, z, s, k] of [[0xfff0d8, 6, 8, 10, 8, 4], [0x9fd0ff, -8, 6, -8, 7, 3], [0xffc27a, 9, 2, -6, 5, 2]]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
@@ -332,42 +323,42 @@ function heightAt(t) {
   return y;
 }
 
-window.renderAt = (t, boca) => {
-  const c = CFG.cues, L = CFG.lead, a = t - L, FALL = 0.6, o = clamp(boca * 1.1);
+window.renderAt = (t, boca, bocaS) => {
+  const c = CFG.cues, L = CFG.lead, a = t - L, FALL = 0.6, o = clamp(boca * 1.1), os = clamp(bocaS * 1.1);
   // caminar
   const P = pathAt(a), P0 = pathAt(a - 0.05), P1 = pathAt(a + 0.05);
   const dx = P1.x - P0.x, dz = P1.z - P0.z, speed = Math.hypot(dx, dz) / 0.1;
-  const walk = smooth(0.05, 0.45, speed), ph = P.dist / 0.3 * Math.PI;
+  const walk = smooth(0.05, 0.45, speed), ph = P.dist / 0.5 * Math.PI;
   // posición, saltos y aplastar/estirar
   const y = heightAt(t), vel = (heightAt(t + 1 / 30) - heightAt(t - 1 / 30)) * 15;
   let sy = 1, sx = 1;
   if (t < FALL) { sy = 1.12; sx = 0.92; }
-  let sq = spring(t, FALL) + 0.35 * (spring(a, c.walk1e) + spring(a, c.walk2e) + spring(a, c.walk3e));
+  let sq = spring(t, FALL) + 0.15 * (spring(a, c.walk1e) + spring(a, c.walk2e) + spring(a, c.walk3e));
   for (const [s, d] of CFG.hops) { sq += spring(a, c[s] + d); if (a > c[s] && a < c[s] + d) { sy *= 1.07; sx *= 0.95; } }
   sy *= 1 - 0.2 * sq; sx *= 1 + 0.12 * sq;
-  sy *= 1 + 0.015 * Math.sin(t * TAU * 0.9) + 0.02 * o; sx *= 1 - 0.008 * Math.sin(t * TAU * 0.9);
-  lucho.position.set(P.x, y + (t > FALL ? 0.03 * Math.sin(t * TAU * 1.1) * (1 - walk) : 0) + 0.06 * Math.abs(Math.cos(ph)) * walk, P.z);
+  sy *= 1 + 0.012 * Math.sin(t * TAU * 0.7) + 0.012 * os; sx *= 1 - 0.008 * Math.sin(t * TAU * 0.9);
+  lucho.position.set(P.x, y + (t > FALL ? 0.03 * Math.sin(t * TAU * 1.1) * (1 - walk) : 0) + 0.03 * Math.abs(Math.cos(ph)) * walk, P.z);
   squash.scale.set(sx, sy, sx);
   const fe = c.felices, spinU = smooth(0, 1, (a - fe - 0.05) / 0.8);
   const yawWalk = Math.atan2(dx, Math.abs(dz) + 0.25) * 0.85 * walk;
   lucho.rotation.y = 0.16 * Math.sin(t * TAU * 0.16 + 0.8) * (1 - walk) + yawWalk + spinU * TAU;
   const wVol = win(a, c.volvemos, c.volvemosEnd), wDes = win(a, c.descansa, c.descansaEnd);
-  tilt.rotation.z = 0.06 * Math.sin(t * TAU * 0.42) * (1 - walk) + 0.04 * o * Math.sin(t * 9) + 0.13 * Math.sin(ph) * walk;
-  tilt.rotation.x = 0.1 * wVol * (1 + 0.5 * Math.sin(a * TAU * 2.2)) - 0.08 * wDes + 0.04 * o + 0.05 * walk;
+  tilt.rotation.z = 0.045 * Math.sin(t * TAU * 0.3) * (1 - walk) + 0.07 * Math.sin(ph) * walk;
+  tilt.rotation.x = 0.1 * wVol * (1 + 0.5 * Math.sin(a * TAU * 2.2)) - 0.08 * wDes + 0.03 * os + 0.04 * walk;
   // patitas: pasitos alternados
-  feet[0].position.z = 0.58 + 0.16 * Math.sin(ph) * walk; feet[0].position.y = 0.09 * Math.max(0, Math.cos(ph)) * walk;
-  feet[1].position.z = 0.58 - 0.16 * Math.sin(ph) * walk; feet[1].position.y = 0.09 * Math.max(0, -Math.cos(ph)) * walk;
+  feet[0].position.z = 0.58 + 0.16 * Math.sin(ph) * walk; feet[0].position.y = 0.07 * Math.max(0, Math.cos(ph)) * walk;
+  feet[1].position.z = 0.58 - 0.16 * Math.sin(ph) * walk; feet[1].position.y = 0.07 * Math.max(0, -Math.cos(ph)) * walk;
   // alas
-  const wFall = 1 - smooth(FALL - 0.1, FALL + 0.25, t), flap = Math.sin(t * 32) * 0.45;
+  const wFall = 1 - smooth(FALL - 0.1, FALL + 0.25, t), flap = Math.sin(t * 20) * 0.35;
   const w1 = win(a, 0.0, c.wave1End), w2 = win(a, c.nos, c.nosEnd), wS = win(a, c.disfruta, c.disfrutaEnd);
   const wF = win(a, c.recarga, c.recargaEnd), wFF = win(a, fe, 99, 0.2);
   let rR = 0.14 + 0.03 * Math.sin(t * 3) + 0.3 * walk * (0.5 + 0.5 * Math.sin(ph)), rL = 0.14 + 0.03 * Math.sin(t * 3 + 1) + 0.3 * walk * (0.5 - 0.5 * Math.sin(ph));
   rR += wFall * (1.7 + flap); rL += wFall * (1.7 + flap);
-  rR += w1 * (2.1 + 0.4 * Math.sin(a * 15));
-  rL += w2 * (2.1 + 0.4 * Math.sin(a * 15));
+  rR += w1 * (2.1 + 0.28 * Math.sin(a * 8.5));
+  rL += w2 * (2.1 + 0.28 * Math.sin(a * 8.5));
   rR += wS * (0.8 + 0.12 * Math.sin(a * 4)); rL += wS * (0.8 + 0.12 * Math.sin(a * 4 + 1));
-  rR += wF * (1.2 + 0.15 * Math.sin(a * 10)); rL += wF * (1.2 + 0.15 * Math.sin(a * 10 + 1));
-  rR += wFF * (2.3 + 0.32 * Math.sin(a * 16)); rL += wFF * (2.3 + 0.32 * Math.sin(a * 16 + 1.5));
+  rR += wF * 1.1; rL += wF * 1.1;
+  rR += wFF * (2.3 + 0.25 * Math.sin(a * 9)); rL += wFF * (2.3 + 0.25 * Math.sin(a * 9 + 1.5));
   wings[1].rotation.z = rR; wings[0].rotation.z = -rL;
   wings[1].rotation.x = -0.25 * (w1 + wFF); wings[0].rotation.x = -0.25 * (w2 + wFF);
   // pico
@@ -378,10 +369,10 @@ window.renderAt = (t, boca) => {
   for (const b of BLINKS) bl = Math.max(bl, 1 - Math.abs(t - b) / 0.09);
   const lidRot = lerp(-1.1, 1.55, Math.max(bl, 0.6 * wDes));
   for (const l of lids) l.rotation.x = lidRot;
-  for (const b of brows) b.m.position.y = b.y + 0.035 * o + 0.05 * (w1 + w2 + wFF) - 0.03 * wDes;
+  for (const b of brows) b.m.position.y = b.y + 0.03 * os + 0.05 * (w1 + w2 + wFF) - 0.03 * wDes;
   blob.position.set(P.x, 0.012, P.z); blob.scale.setScalar(1 / (1 + 0.45 * y)); blob.material.opacity = 1 / (1 + 0.8 * y);
   // borla y bufanda
-  tas.rotation.z = 0.12 * Math.sin(t * 3.1) + clamp(vel * 0.08, -0.6, 0.6) + 0.15 * Math.sin(ph) * walk; tas.rotation.x = 0.1 * Math.sin(t * 2.3);
+  tas.rotation.z = 0.12 * Math.sin(t * 3.1) + clamp(vel * 0.08, -0.6, 0.6) + 0.1 * Math.sin(ph) * walk; tas.rotation.x = 0.1 * Math.sin(t * 2.3);
   tail.rotation.z = 0.08 * Math.sin(t * 2.5) - clamp(vel * 0.04, -0.3, 0.3) - 0.12 * Math.sin(ph) * walk; tail.rotation.x = -0.12 + 0.07 * Math.sin(t * 1.9);
   // confeti
   const ct = a - (fe + 0.35);
@@ -395,7 +386,7 @@ window.renderAt = (t, boca) => {
     }
   }
   // ambiente
-  for (const b of bulbs) { const k = 0.5 + 0.5 * Math.sin(t * b.sp + b.ph); b.m.material.emissiveIntensity = 1.2 + 1.4 * k; b.s.material.opacity = 0.3 + 0.5 * k; }
+  for (const b of bulbs) { const k = 0.5 + 0.5 * Math.sin(t * b.sp + b.ph); b.m.material.emissiveIntensity = 1.0 + 0.8 * k; b.s.material.opacity = 0.2 + 0.25 * k; }
   for (const s of starsBg) s.s.material.opacity = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * s.sp + s.ph));
   for (const b of bokeh) { b.s.position.x = b.x + 0.25 * Math.sin(t * 0.3 + b.ph); b.s.position.y = b.y + 0.15 * Math.sin(t * 0.25 + b.ph); }
   for (const s of stars3d) s.rotation.y = t * 1.2;
@@ -405,8 +396,8 @@ window.renderAt = (t, boca) => {
   }
   sgeo.attributes.position.needsUpdate = true;
   // cámara: sigue a Lucho con un poquito de retraso y se acerca poco a poco
-  const Q = pathAt(a - 0.3), u = smooth(0, 1, t / CFG.total), d = lerp(12.4, 11.2, u);
-  camera.position.set(0.72 * Q.x + 0.35 * Math.sin(t * TAU * 0.05 + 0.4), 1.85 + 0.08 * Math.sin(t * 0.7) - 0.04 * sq, d + 0.55 * Q.z);
+  const Q = pathAt(a - 0.45), u = smooth(0, 1, t / CFG.total), d = lerp(12.4, 11.2, u);
+  camera.position.set(0.72 * Q.x + 0.35 * Math.sin(t * TAU * 0.05 + 0.4), 1.85 + 0.05 * Math.sin(t * 0.5), d + 0.55 * Q.z);
   camera.lookAt(0.85 * Q.x, 1.5 + y * 0.3, Q.z);
   if (CFG.closeup) { camera.position.set(0.4, 1.9, 6.4); camera.lookAt(0, 1.45, 0); }
   renderer.render(scene, camera);

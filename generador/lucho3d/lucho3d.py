@@ -47,7 +47,7 @@ def fake_env(words, dur):
     for _, a, b in words:
         i0 = int(a * FPS); i1 = max(i0 + 2, int(b * FPS))
         for i in range(i0, min(i1, n)):
-            env[i] = 0.35 + 0.6 * abs(np.sin((i - i0) * 1.3))
+            env[i] = 0.3 + 0.55 * np.sin((i - i0) * 0.55) ** 2
     return env
 
 
@@ -78,7 +78,9 @@ def main():
         env = fake_env(words, dur)
     rel = [[w, s - off, e - off] for w, s, e in words]
     total = LEAD + dur + END
-    cfg = {"lead": LEAD, "total": total, "fps": FPS, "env": [round(float(x), 3) for x in env],
+    k = np.ones(9) / 9
+    envS = np.convolve(env, k, mode="same")
+    cfg = {"lead": LEAD, "total": total, "fps": FPS, "env": [round(float(x), 3) for x in env], "envS": [round(float(x), 3) for x in envS],
            "cues": cues_from(rel), "hops": HOPS}
     cfgp = os.path.join(tmp, "cfg.json"); json.dump(cfg, open(cfgp, "w"))
     frames = os.path.join(tmp, "cuadros")

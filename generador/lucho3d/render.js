@@ -20,8 +20,8 @@ const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
   for (let i = 0; i < n; i++) {
     if (only && !only.includes(i)) continue;
     const t = i / cfg.fps, ai = Math.round((t - cfg.lead) * cfg.fps);
-    const boca = ai >= 0 && ai < cfg.env.length ? cfg.env[ai] : 0;
-    const url = await page.evaluate(([t, b]) => window.renderAt(t, b), [t, boca]);
+    const ok = ai >= 0 && ai < cfg.env.length, boca = ok ? cfg.env[ai] : 0, bocaS = ok ? cfg.envS[ai] : 0;
+    const url = await page.evaluate(([t, b, bs]) => window.renderAt(t, b, bs), [t, boca, bocaS]);
     fs.writeFileSync(path.join(outDir, String(i).padStart(5, '0') + '.jpg'), Buffer.from(url.split(',')[1], 'base64'));
     if (i % 60 === 0) console.log(`cuadro ${i}/${n}  ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   }

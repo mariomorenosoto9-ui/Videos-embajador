@@ -38,8 +38,8 @@ scene.background = canvasTex(8, 512, (g, w, h) => {
 scene.fog = new THREE.Fog(0x24316c, 16, 38);
 const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 120);
 
-scene.add(new THREE.HemisphereLight(0xa9c1ff, 0x30284a, 1.05));
-const key = new THREE.DirectionalLight(0xffe3bd, 2.5); key.position.set(3.5, 6.5, 6); key.castShadow = true;
+scene.add(new THREE.HemisphereLight(0xa9c1ff, 0x30284a, 0.55));
+const key = new THREE.DirectionalLight(0xffe3bd, 2.1); key.position.set(3.5, 6.5, 6); key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
 Object.assign(key.shadow.camera, { left: -4, right: 4, top: 5, bottom: -2, near: 1, far: 22 });
 key.shadow.bias = -0.0005; key.shadow.radius = 5; scene.add(key);
@@ -128,9 +128,10 @@ for (let i = 0; i < NS; i++) sd.push({ x: (R() * 2 - 1) * 6, y: R() * 9, z: -8 +
 sgeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
 scene.add(new THREE.Points(sgeo, new THREE.PointsMaterial({ map: glow, size: 0.1, transparent: true, depthWrite: false, opacity: 0.95, color: 0xffffff })));
 
-// ---------------- Lucho ----------------
-const COL = { green: 0x1d8f52, dark: 0x0a281d, cream: 0xf6f2e7, belly: 0xe6f4e9, orange: 0xf2a33a, lime: 0xb6f36a, wing: 0x177c46, scallop: 0xa9cfb4 };
+// ---------------- Lucho (modelo 3D) ----------------
+const COL = { green: 0x188a4a, wing: 0x15773f, tip: 0x105f33, brow: 0x0f5a36, dark: 0x0a281d, cream: 0xf7f1e3, belly: 0xe9f5ea, orange: 0xf2a33a, lime: 0xb6f36a };
 const M = (c, r = 0.5, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: 0 }, o));
+const plush = (c, o = {}) => new THREE.MeshPhysicalMaterial(Object.assign({ color: c, roughness: 0.8, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0x9fe3b4) }, o));
 const lucho = new THREE.Group(); scene.add(lucho);          // salto y giro
 const squash = new THREE.Group(); lucho.add(squash);        // aplastar y estirar desde los pies
 const tilt = new THREE.Group(); tilt.position.y = 0.35; squash.add(tilt);
@@ -139,65 +140,119 @@ function add(parent, geo, mat, pos, scl, rot) {
   const m = new THREE.Mesh(geo, mat); if (pos) m.position.set(...pos); if (scl) m.scale.set(...scl); if (rot) m.rotation.set(...rot);
   m.castShadow = true; parent.add(m); return m;
 }
-const sph = new THREE.SphereGeometry(1, 64, 48);
-const BC = { y: 1.35 }, BR = { x: 1, y: 1.25, z: 0.92 };
-function surf(x, y) {
-  const ny = (y - BC.y) / BR.y, z = BR.z * Math.sqrt(Math.max(0, 1 - x * x / (BR.x * BR.x) - ny * ny));
-  const n = new THREE.Vector3(x / (BR.x * BR.x), (y - BC.y) / (BR.y * BR.y), z / (BR.z * BR.z)).normalize();
-  return { p: new THREE.Vector3(x, y, z), n };
-}
 function orient(obj, p, n) { obj.position.copy(p); obj.lookAt(p.clone().add(n)); }
-
-add(B, sph, M(COL.green, 0.6), [0, 1.35, 0], [1, 1.25, 0.92]);
-add(B, sph, M(COL.belly, 0.85), [0, 0.92, 0.58], [0.62, 0.64, 0.37]);
-for (const [x, y] of [[-0.1, 0.95], [0.1, 0.95], [-0.1, 0.77], [0.1, 0.77], [-0.1, 0.59], [0.1, 0.59]]) {
-  const z = 0.58 + 0.37 * Math.sqrt(Math.max(0, 1 - (x / 0.62) ** 2 - ((y - 0.92) / 0.64) ** 2));
-  const n = new THREE.Vector3(x / 0.384, (y - 0.92) / 0.41, (z - 0.58) / 0.137).normalize();
-  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.016, 8, 20, Math.PI), M(COL.scallop, 0.8));
-  orient(arc, new THREE.Vector3(x, y, z), n); arc.rotateZ(Math.PI); B.add(arc);
+function lathe(pts, seg = 64) {
+  const c = new THREE.SplineCurve(pts.map(p => new THREE.Vector2(p[0], p[1])));
+  return { geo: new THREE.LatheGeometry(c.getPoints(90), seg), pts: c.getPoints(500) };
 }
-const eyes = [];
+const sph = new THREE.SphereGeometry(1, 64, 48);
+const tearGeo = lathe([[0, -0.5], [0.12, -0.36], [0.3, -0.12], [0.42, 0.12], [0.4, 0.34], [0.24, 0.48], [0, 0.52]], 40).geo;
+
+// textura de plumitas (relieve)
+const featherBump = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); g.strokeStyle = '#303030'; g.lineWidth = 6; g.lineCap = 'round';
+  for (let r = 0; r < 6; r++) for (let k = -1; k < 6; k++) { const x = k * 48 + (r % 2) * 24 + 24, y = r * 44 + 8; g.beginPath(); g.arc(x, y, 21, 0.12 * Math.PI, 0.88 * Math.PI); g.stroke(); }
+});
+featherBump.colorSpace = THREE.NoColorSpace; featherBump.wrapS = featherBump.wrapT = THREE.RepeatWrapping; featherBump.repeat.set(10, 8);
+
+// cuerpo: cabeza y panza en una sola pieza
+const ZS = 0.9;
+const body = lathe([[0, 0.06], [0.42, 0.1], [0.74, 0.24], [0.93, 0.5], [1.0, 0.82], [0.97, 1.12], [0.92, 1.36], [0.95, 1.6], [1.0, 1.88], [0.97, 2.14], [0.85, 2.38], [0.6, 2.56], [0.28, 2.65], [0, 2.67]], 96);
+add(B, body.geo, plush(COL.green, { bumpMap: featherBump, bumpScale: 1.2 }), [0, 0, 0], [1, 1, ZS]);
+function radiusAt(y) {
+  const P = body.pts;
+  for (let i = 1; i < P.length; i++) if (P[i].y >= y) { const a = P[i - 1], b = P[i], u = (y - a.y) / Math.max(1e-6, b.y - a.y); return a.x + (b.x - a.x) * u; }
+  return 0;
+}
+function surf(x, y) {
+  const r = radiusAt(y), dr = (radiusAt(y + 0.01) - radiusAt(y - 0.01)) / 0.02, z = ZS * Math.sqrt(Math.max(0, r * r - x * x));
+  return { p: new THREE.Vector3(x, y, z), n: new THREE.Vector3(x, -r * dr, z / (ZS * ZS)).normalize() };
+}
+// panza con plumitas
+const bellyTex = canvasTex(1024, 512, (g, w, h) => {
+  g.fillStyle = '#e9f5ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b3d5bb'; g.lineWidth = 7; g.lineCap = 'round';
+  for (let r = 0; r < 5; r++) for (let k = -2; k <= 2; k++) {
+    const x = 256 + k * 34 + (r % 2) * 17, y = 190 + r * 44; if (Math.abs(x - 256) > 62) continue;
+    g.beginPath(); g.arc(x, y, 15, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  }
+});
+add(B, sph, plush(COL.belly, { map: bellyTex, sheenColor: new THREE.Color(0xffffff), roughness: 0.85 }), [0, 0.84, 0.44], [0.64, 0.62, 0.5]);
+
+// cara: discos, ojos brillantes con párpados y cejas
+const eyes = [], lids = [], brows = [];
+const creamM = plush(COL.cream, { sheenColor: new THREE.Color(0xffffff), roughness: 0.85 });
+const irisM = new THREE.MeshPhysicalMaterial({ color: 0x1f4a33, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
+const pupilM = new THREE.MeshPhysicalMaterial({ color: 0x050c08, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 });
+const hlM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const lidM = plush(COL.green), browM = plush(COL.brow);
+const lidGeo = new THREE.SphereGeometry(0.235, 40, 20, 0, TAU, 0, Math.PI / 2);
 for (const sx of [-1, 1]) {
-  const { p, n } = surf(0.37 * sx, 1.86);
+  const { p, n } = surf(0.34 * sx, 1.94);
   const g = new THREE.Group(); orient(g, p, n); B.add(g);
-  add(g, sph, M(COL.dark, 0.5), [0, 0, -0.03], [0.45, 0.45, 0.12]);
-  add(g, sph, M(COL.cream, 0.7), [0, 0, 0], [0.41, 0.41, 0.14]);
-  const e = new THREE.Group(); e.position.set(-0.03 * sx, -0.01, 0.1); g.add(e);
-  add(e, sph, M(0x0b1712, 0.12), [0, 0, 0], [0.18, 0.21, 0.09]);
-  const hl = M(0xffffff, 0.3, { emissive: 0xffffff, emissiveIntensity: 0.6 });
-  add(e, sph, hl, [0.06, 0.08, 0.075], [0.055, 0.055, 0.03]);
-  add(e, sph, hl, [-0.05, -0.07, 0.07], [0.022, 0.022, 0.015]);
+  add(g, sph, creamM, [0, 0, 0], [0.44, 0.48, 0.16]);
+  const e = new THREE.Group(); e.position.set(-0.02 * sx, -0.02, 0.1); g.add(e);
+  add(e, sph, irisM, [0, 0, 0], [0.22, 0.22, 0.22]);
+  add(e, sph, pupilM, [0, 0, 0.09], [0.16, 0.16, 0.16]);
+  add(e, sph, hlM, [0.07, 0.08, 0.215], [0.055, 0.055, 0.02]);
+  add(e, sph, hlM, [-0.05, -0.06, 0.23], [0.024, 0.024, 0.01]);
+  const lid = new THREE.Mesh(lidGeo, lidM); e.add(lid); lids.push(lid);
+  g.updateMatrixWorld(true); e.lookAt(-0.25 * sx, 1.85, 12);   // los dos ojos miran a la cámara
+  const br = add(g, new THREE.TorusGeometry(0.2, 0.04, 10, 24, Math.PI * 0.55), browM, [0, 0.31, 0.08], null, [0, 0, Math.PI * 0.225 - 0.1 * sx]);
+  brows.push({ m: br, y: 0.31 });
   eyes.push(e);
 }
-const bk = surf(0, 1.6), beak = new THREE.Group(); orient(beak, bk.p, bk.n); B.add(beak);
-const orangeM = M(COL.orange, 0.4);
-add(beak, new THREE.ConeGeometry(0.13, 0.34, 32), orangeM, [0, -0.04, 0.1], null, [2.55, 0, 0]);
-const mouthIn = add(beak, sph, M(0x3a0f12, 0.6), [0, -0.1, 0.05], [0.085, 0.015, 0.07]);
-const lowerPivot = new THREE.Group(); lowerPivot.position.set(0, -0.03, 0.03); beak.add(lowerPivot);
-add(lowerPivot, new THREE.ConeGeometry(0.085, 0.2, 32), orangeM, [0, -0.07, 0.05], null, [2.75, 0, 0]);
-for (const sx of [-1, 1]) add(B, new THREE.ConeGeometry(0.2, 0.6, 32), M(COL.green, 0.6), [0.55 * sx, 2.42, 0.06], null, [0.1, 0, -0.5 * sx]);
-const wings = [];
+// pico curvo
+const bkS = surf(0, 1.74), beak = new THREE.Group(); orient(beak, bkS.p, bkS.n); B.add(beak);
+const beakM = new THREE.MeshPhysicalMaterial({ color: COL.orange, roughness: 0.35, clearcoat: 0.6 });
+add(beak, tearGeo, beakM, [0, -0.06, 0.06], [0.3, 0.36, 0.3], [-0.5, 0, 0]);
+const mouthIn = add(beak, sph, M(0x3a0f12, 0.6), [0, -0.16, 0.04], [0.08, 0.015, 0.06]);
+const lowerPivot = new THREE.Group(); lowerPivot.position.set(0, -0.12, 0.02); beak.add(lowerPivot);
+add(lowerPivot, tearGeo, beakM, [0, -0.06, 0.03], [0.2, 0.18, 0.2], [-0.2, 0, 0]);
+// orejitas de plumas
+const tuftM = plush(COL.green, { bumpMap: featherBump, bumpScale: 1 });
 for (const sx of [-1, 1]) {
-  const piv = new THREE.Group(); piv.position.set(0.86 * sx, 1.72, 0.02); B.add(piv);
-  add(piv, sph, M(COL.wing, 0.6), [0.06 * sx, -0.48, 0], [0.24, 0.6, 0.42], [0, 0, 0.08 * sx]);
+  add(B, tearGeo, tuftM, [0.66 * sx, 2.36, 0.0], [0.34, 0.62, 0.26], [0, 0, Math.PI - 0.75 * sx]);
+  add(B, tearGeo, tuftM, [0.52 * sx, 2.42, 0.08], [0.24, 0.42, 0.2], [0, 0, Math.PI - 0.45 * sx]);
+}
+// alas con puntas de pluma
+const wings = [];
+const wingM = plush(COL.wing, { bumpMap: featherBump, bumpScale: 1 }), tipM = plush(COL.tip);
+for (const sx of [-1, 1]) {
+  const piv = new THREE.Group(); piv.position.set(0.9 * sx, 1.5, 0.02); B.add(piv);
+  add(piv, tearGeo, wingM, [0.07 * sx, -0.42, 0], [0.5, 0.95, 0.95], [0, 0, 0.06 * sx]);
+  for (const [z, s] of [[-0.2, 0.9], [0, 1], [0.2, 0.9]]) add(piv, tearGeo, tipM, [0.09 * sx, -0.86, z], [0.22 * s, 0.4 * s, 0.24 * s], [z * -0.8, 0, 0.05 * sx]);
   wings.push(piv);
 }
-const toe = new THREE.CapsuleGeometry(0.055, 0.14, 6, 12), footM = M(COL.orange, 0.45);
-for (const sx of [-1, 1]) for (const a of [-0.45, 0, 0.45]) {
-  const t = add(B, toe, footM, [0.33 * sx + Math.sin(a) * 0.1, 0.06, 0.62 + Math.cos(a) * 0.1]);
+// patitas
+const footM = new THREE.MeshPhysicalMaterial({ color: COL.orange, roughness: 0.4, clearcoat: 0.4 });
+const toe = new THREE.CapsuleGeometry(0.065, 0.16, 8, 16);
+for (const sx of [-1, 1]) for (const a of [-0.5, 0, 0.5]) {
+  const t = add(B, toe, footM, [0.34 * sx + Math.sin(a) * 0.12, 0.065, 0.58 + Math.cos(a) * 0.12]);
   t.rotation.set(Math.PI / 2, a, 0, 'YXZ');
 }
-// bufanda navideña (rayas lima / verde)
-const stripe = canvasTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#0f5a36' : '#b6f36a'; g.fillRect(i * w / 8, 0, w / 8, h); } });
-stripe.wrapS = stripe.wrapT = THREE.RepeatWrapping; stripe.repeat.set(6, 1);
-const scarfM = new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.95 });
-add(B, new THREE.TorusGeometry(1.0, 0.15, 24, 96), scarfM, [0, 1.25, 0], [1.02, 0.97, 1.35], [Math.PI / 2, 0, 0]);
-const tail = new THREE.Group(); tail.position.set(0.42, 1.18, 0.86); B.add(tail);
-const stripeV = stripe.clone(); stripeV.repeat.set(1, 1); stripeV.rotation = Math.PI / 2; stripeV.needsUpdate = true;
-add(tail, new THREE.BoxGeometry(0.27, 0.62, 0.07), new THREE.MeshStandardMaterial({ map: stripeV, roughness: 0.95 }), [0, -0.3, 0]);
+// bufanda tejida con nudo y puntas
+const knit = canvasTex(256, 64, (g, w, h) => {
+  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#14643c' : '#b6f36a'; g.fillRect(i * w / 8, 0, w / 8, h); }
+  g.strokeStyle = 'rgba(0,0,0,0.13)'; g.lineWidth = 2;
+  for (let x = 0; x < w; x += 8) for (let y = 0; y < h; y += 8) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 4, y + 6); g.lineTo(x + 8, y); g.stroke(); }
+});
+knit.wrapS = knit.wrapT = THREE.RepeatWrapping; knit.repeat.set(7, 1);
+const knitBump = canvasTex(64, 64, (g, w, h) => {
+  g.fillStyle = '#888'; g.fillRect(0, 0, w, h); g.strokeStyle = '#222'; g.lineWidth = 5;
+  for (let y = 0; y < h; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(16, y + 12); g.lineTo(32, y); g.lineTo(48, y + 12); g.lineTo(64, y); g.stroke(); }
+});
+knitBump.colorSpace = THREE.NoColorSpace; knitBump.wrapS = knitBump.wrapT = THREE.RepeatWrapping; knitBump.repeat.set(60, 3);
+const scarfM = new THREE.MeshPhysicalMaterial({ map: knit, bumpMap: knitBump, bumpScale: 2, roughness: 0.95, sheen: 0.6, sheenColor: new THREE.Color(0xeaffd0) });
+add(B, new THREE.TorusGeometry(0.95, 0.1, 24, 120), scarfM, [0, 1.3, 0], [1.0, 1.0, 1.4], [Math.PI / 2, 0, 0]);
+add(B, sph, scarfM, [0.5, 1.28, 0.8], [0.17, 0.15, 0.12]);
+const tail = new THREE.Group(); tail.position.set(0.5, 1.22, 0.86); B.add(tail);
+const tailTex = knit.clone(); tailTex.center.set(0.5, 0.5); tailTex.rotation = Math.PI / 2; tailTex.repeat.set(2, 1); tailTex.needsUpdate = true;
+const tailM = scarfM.clone(); tailM.map = tailTex;
+const tailGeo = new THREE.CapsuleGeometry(0.11, 0.42, 8, 16);
+for (const [dx, rz, len] of [[-0.05, 0.12, 1], [0.1, -0.18, 0.85]]) add(tail, tailGeo, tailM, [dx, -0.3 * len, 0.02], [1, len, 0.32], [0.1, 0, rz]);
 // birrete
 const capG = new THREE.Group(); capG.position.set(0, 2.5, 0.02); capG.rotation.set(-0.06, 0, 0.1); B.add(capG);
-const darkM = M(COL.dark, 0.55), limeM = M(COL.lime, 0.4);
+const darkM = new THREE.MeshPhysicalMaterial({ color: COL.dark, roughness: 0.6, sheen: 0.5, sheenColor: new THREE.Color(0x3d6b55) }), limeM = M(COL.lime, 0.4);
 add(capG, new THREE.CylinderGeometry(0.44, 0.5, 0.28, 48), darkM, [0, 0.06, 0]);
 add(capG, new THREE.BoxGeometry(1.2, 0.07, 1.2), darkM, [0, 0.22, 0], null, [0, Math.PI / 4, 0]);
 add(capG, sph, limeM, [0, 0.27, 0], [0.065, 0.04, 0.065]);
@@ -205,6 +260,23 @@ add(capG, new THREE.CylinderGeometry(0.018, 0.018, 0.84, 8), limeM, [0.42, 0.265
 const tas = new THREE.Group(); tas.position.set(0.84, 0.26, 0); capG.add(tas);
 add(tas, new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8), limeM, [0, -0.17, 0]);
 add(tas, new THREE.CylinderGeometry(0.04, 0.07, 0.2, 16), M(COL.lime, 0.5), [0, -0.42, 0]);
+// sombra suave bajo Lucho
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.1), new THREE.MeshBasicMaterial({
+  map: canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(10,20,45,0.6)'); r.addColorStop(1, 'rgba(10,20,45,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }),
+  transparent: true, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012; scene.add(blob);
+// luz de estudio (reflejos suaves)
+{
+  const pmrem = new THREE.PMREMGenerator(renderer), env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTex(8, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a74c8'); gr.addColorStop(0.5, '#2a3570'); gr.addColorStop(0.6, '#d8c8b0'); gr.addColorStop(1, '#5b4a5e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }) })));
+  for (const [c, x, y, z, s, k] of [[0xfff0d8, 6, 8, 10, 8, 4], [0x9fd0ff, -8, 6, -8, 7, 3], [0xffc27a, 9, 2, -6, 5, 2]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+  }
+  scene.environment = pmrem.fromScene(env, 0.04).texture;
+}
 
 // confeti para el "¡Felices fiestas!"
 const conf = [], confGeo = new THREE.BoxGeometry(0.07, 0.02, 0.11), confC = [0xb6f36a, 0xff5a4e, 0xffd24a, 0xffffff, 0x8fd6ff];
@@ -263,10 +335,12 @@ window.renderAt = (t, boca) => {
   lowerPivot.position.y = -0.03 - 0.1 * o; lowerPivot.rotation.x = 0.4 * o;
   mouthIn.scale.y = 0.015 + 0.085 * o; mouthIn.position.y = -0.1 - 0.05 * o;
   // ojos: parpadeo y ojos felices al "descansa" y al final
-  let ey = 1;
-  for (const b of BLINKS) ey = Math.min(ey, 1 - 0.92 * Math.max(0, 1 - Math.abs(t - b) / 0.08));
-  ey = Math.min(ey, 1 - 0.5 * wDes);
-  for (const e of eyes) e.scale.y = Math.max(0.08, ey);
+  let bl = 0;
+  for (const b of BLINKS) bl = Math.max(bl, 1 - Math.abs(t - b) / 0.09);
+  const lidRot = lerp(-1.1, 1.55, Math.max(bl, 0.6 * wDes));
+  for (const l of lids) l.rotation.x = lidRot;
+  for (const b of brows) b.m.position.y = b.y + 0.035 * o + 0.05 * (w1 + w2 + wFF) - 0.03 * wDes;
+  blob.position.x = lucho.position.x; blob.scale.setScalar(1 / (1 + 0.45 * y)); blob.material.opacity = 1 / (1 + 0.8 * y);
   // borla y bufanda
   tas.rotation.z = 0.12 * Math.sin(t * 3.1) + clamp(vel * 0.08, -0.6, 0.6); tas.rotation.x = 0.1 * Math.sin(t * 2.3);
   tail.rotation.z = 0.08 * Math.sin(t * 2.5) - clamp(vel * 0.04, -0.3, 0.3); tail.rotation.x = -0.12 + 0.07 * Math.sin(t * 1.9);
@@ -295,6 +369,7 @@ window.renderAt = (t, boca) => {
   const u = smooth(0, 1, t / CFG.total), d = lerp(12.6, 11.3, u);
   camera.position.set(0.6 * Math.sin(t * TAU * 0.05 + 0.4), 1.85 + 0.08 * Math.sin(t * 0.7) - 0.04 * sq, d);
   camera.lookAt(0, 1.5 + y * 0.3, 0);
+  if (CFG.closeup) { camera.position.set(0.4, 1.9, 6.4); camera.lookAt(0, 1.45, 0); }
   renderer.render(scene, camera);
   return canvas.toDataURL('image/jpeg', 0.92);
 };

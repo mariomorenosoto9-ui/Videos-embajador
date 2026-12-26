@@ -159,8 +159,8 @@ const featherBump = canvasTex(256, 256, (g, w, h) => {
 featherBump.colorSpace = THREE.NoColorSpace; featherBump.wrapS = featherBump.wrapT = THREE.RepeatWrapping; featherBump.repeat.set(10, 8);
 
 // cuerpo: cabeza y panza en una sola pieza
-const ZS = 0.9;
-const body = lathe([[0, 0.06], [0.42, 0.1], [0.74, 0.24], [0.93, 0.5], [1.0, 0.82], [0.97, 1.12], [0.92, 1.36], [0.95, 1.6], [1.0, 1.88], [0.97, 2.14], [0.85, 2.38], [0.6, 2.56], [0.28, 2.65], [0, 2.67]], 96);
+const ZS = 0.86;
+const body = lathe([[0, 0.08], [0.2, 0.1], [0.38, 0.2], [0.53, 0.42], [0.65, 0.75], [0.74, 1.1], [0.8, 1.4], [0.87, 1.7], [0.92, 1.95], [0.9, 2.18], [0.8, 2.4], [0.58, 2.57], [0.28, 2.66], [0, 2.68]], 96);
 add(B, body.geo, plush(COL.green, { bumpMap: featherBump, bumpScale: 1.2 }), [0, 0, 0], [1, 1, ZS]);
 function radiusAt(y) {
   const P = body.pts;
@@ -179,7 +179,7 @@ const bellyTex = canvasTex(1024, 512, (g, w, h) => {
     g.beginPath(); g.arc(x, y, 15, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
   }
 });
-add(B, sph, plush(COL.belly, { map: bellyTex, sheenColor: new THREE.Color(0xffffff), roughness: 0.85 }), [0, 0.84, 0.44], [0.64, 0.62, 0.5]);
+add(B, sph, plush(COL.belly, { map: bellyTex, sheenColor: new THREE.Color(0xffffff), roughness: 0.85 }), [0, 0.98, 0.3], [0.48, 0.58, 0.4]);
 
 // cara: discos, ojos brillantes con párpados y cejas
 const eyes = [], lids = [], brows = [];
@@ -190,9 +190,9 @@ const hlM = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const lidM = plush(COL.green), browM = plush(COL.brow);
 const lidGeo = new THREE.SphereGeometry(0.235, 40, 20, 0, TAU, 0, Math.PI / 2);
 for (const sx of [-1, 1]) {
-  const { p, n } = surf(0.34 * sx, 1.94);
+  const { p, n } = surf(0.32 * sx, 1.95);
   const g = new THREE.Group(); orient(g, p, n); B.add(g);
-  add(g, sph, creamM, [0, 0, 0], [0.44, 0.48, 0.16]);
+  add(g, sph, creamM, [0, 0, 0], [0.42, 0.46, 0.15]);
   const e = new THREE.Group(); e.position.set(-0.02 * sx, -0.02, 0.1); g.add(e);
   add(e, sph, irisM, [0, 0, 0], [0.22, 0.22, 0.22]);
   add(e, sph, pupilM, [0, 0, 0.09], [0.16, 0.16, 0.16]);
@@ -215,16 +215,16 @@ add(lowerPivot, tearGeo, beakM, [0, -0.06, 0.03], [0.2, 0.18, 0.2], [-0.2, 0, 0]
 // orejitas de plumas
 const tuftM = plush(COL.green, { bumpMap: featherBump, bumpScale: 1 });
 for (const sx of [-1, 1]) {
-  add(B, tearGeo, tuftM, [0.66 * sx, 2.36, 0.0], [0.34, 0.62, 0.26], [0, 0, Math.PI - 0.75 * sx]);
-  add(B, tearGeo, tuftM, [0.52 * sx, 2.42, 0.08], [0.24, 0.42, 0.2], [0, 0, Math.PI - 0.45 * sx]);
+  add(B, tearGeo, tuftM, [0.62 * sx, 2.36, 0.0], [0.34, 0.62, 0.26], [0, 0, Math.PI - 0.75 * sx]);
+  add(B, tearGeo, tuftM, [0.49 * sx, 2.42, 0.08], [0.24, 0.42, 0.2], [0, 0, Math.PI - 0.45 * sx]);
 }
 // alas con puntas de pluma
 const wings = [];
 const wingM = plush(COL.wing, { bumpMap: featherBump, bumpScale: 1 }), tipM = plush(COL.tip);
 for (const sx of [-1, 1]) {
-  const piv = new THREE.Group(); piv.position.set(0.9 * sx, 1.5, 0.02); B.add(piv);
-  add(piv, tearGeo, wingM, [0.07 * sx, -0.42, 0], [0.5, 0.95, 0.95], [0, 0, 0.06 * sx]);
-  for (const [z, s] of [[-0.2, 0.9], [0, 1], [0.2, 0.9]]) add(piv, tearGeo, tipM, [0.09 * sx, -0.86, z], [0.22 * s, 0.4 * s, 0.24 * s], [z * -0.8, 0, 0.05 * sx]);
+  const piv = new THREE.Group(); piv.position.set(0.8 * sx, 1.52, 0.02); B.add(piv);
+  add(piv, tearGeo, wingM, [0.05 * sx, -0.42, 0], [0.44, 0.92, 0.85], [0, 0, -0.08 * sx]);
+  for (const [z, s] of [[-0.2, 0.9], [0, 1], [0.2, 0.9]]) add(piv, tearGeo, tipM, [0.0 * sx, -0.84, z * 0.9], [0.22 * s, 0.4 * s, 0.24 * s], [z * -0.8, 0, 0.05 * sx]);
   wings.push(piv);
 }
 // patitas
@@ -232,7 +232,7 @@ const footM = new THREE.MeshPhysicalMaterial({ color: COL.orange, roughness: 0.4
 const toe = new THREE.CapsuleGeometry(0.065, 0.16, 8, 16);
 const feet = [];
 for (const sx of [-1, 1]) {
-  const f = new THREE.Group(); f.position.set(0.34 * sx, 0, 0.58); squash.add(f); feet.push(f);
+  const f = new THREE.Group(); f.position.set(0.24 * sx, 0, 0.44); squash.add(f); feet.push(f);
   for (const a of [-0.5, 0, 0.5]) { const t = add(f, toe, footM, [Math.sin(a) * 0.12, 0.065, Math.cos(a) * 0.12]); t.rotation.set(Math.PI / 2, a, 0, 'YXZ'); }
 }
 // bufanda tejida con nudo y puntas
@@ -248,12 +248,12 @@ const knitBump = canvasTex(64, 64, (g, w, h) => {
 });
 knitBump.colorSpace = THREE.NoColorSpace; knitBump.wrapS = knitBump.wrapT = THREE.RepeatWrapping; knitBump.repeat.set(60, 3);
 const scarfM = new THREE.MeshPhysicalMaterial({ map: knit, bumpMap: knitBump, bumpScale: 2, roughness: 0.95, sheen: 0.6, sheenColor: new THREE.Color(0xeaffd0) });
-add(B, new THREE.TorusGeometry(0.95, 0.1, 24, 120), scarfM, [0, 1.3, 0], [1.0, 1.0, 1.4], [Math.PI / 2, 0, 0]);
-add(B, sph, scarfM, [0.5, 1.28, 0.8], [0.17, 0.15, 0.12]);
-const tail = new THREE.Group(); tail.position.set(0.5, 1.22, 0.86); B.add(tail);
+add(B, new THREE.TorusGeometry(0.85, 0.095, 24, 120), scarfM, [0, 1.36, 0], [1.0, 0.88, 1.4], [Math.PI / 2, 0, 0]);
+add(B, sph, scarfM, [0.44, 1.33, 0.66], [0.15, 0.14, 0.11]);
+const tail = new THREE.Group(); tail.position.set(0.44, 1.27, 0.72); B.add(tail);
 const tailTex = knit.clone(); tailTex.center.set(0.5, 0.5); tailTex.rotation = Math.PI / 2; tailTex.repeat.set(2, 1); tailTex.needsUpdate = true;
 const tailM = scarfM.clone(); tailM.map = tailTex;
-const tailGeo = new THREE.CapsuleGeometry(0.11, 0.42, 8, 16);
+const tailGeo = new THREE.CapsuleGeometry(0.1, 0.38, 8, 16);
 for (const [dx, rz, len] of [[-0.05, 0.12, 1], [0.1, -0.18, 0.85]]) add(tail, tailGeo, tailM, [dx, -0.3 * len, 0.02], [1, len, 0.32], [0.1, 0, rz]);
 // birrete
 const capG = new THREE.Group(); capG.position.set(0, 2.5, 0.02); capG.rotation.set(-0.06, 0, 0.1); B.add(capG);
@@ -266,7 +266,7 @@ const tas = new THREE.Group(); tas.position.set(0.84, 0.26, 0); capG.add(tas);
 add(tas, new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8), limeM, [0, -0.17, 0]);
 add(tas, new THREE.CylinderGeometry(0.04, 0.07, 0.2, 16), M(COL.lime, 0.5), [0, -0.42, 0]);
 // sombra suave bajo Lucho
-const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.1), new THREE.MeshBasicMaterial({
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.8), new THREE.MeshBasicMaterial({
   map: canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(10,20,45,0.6)'); r.addColorStop(1, 'rgba(10,20,45,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }),
   transparent: true, depthWrite: false }));
 blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012; scene.add(blob);
@@ -346,13 +346,13 @@ window.renderAt = (t, boca, bocaS) => {
   tilt.rotation.z = 0.045 * Math.sin(t * TAU * 0.3) * (1 - walk) + 0.07 * Math.sin(ph) * walk;
   tilt.rotation.x = 0.1 * wVol * (1 + 0.5 * Math.sin(a * TAU * 2.2)) - 0.08 * wDes + 0.03 * os + 0.04 * walk;
   // patitas: pasitos alternados
-  feet[0].position.z = 0.58 + 0.16 * Math.sin(ph) * walk; feet[0].position.y = 0.07 * Math.max(0, Math.cos(ph)) * walk;
-  feet[1].position.z = 0.58 - 0.16 * Math.sin(ph) * walk; feet[1].position.y = 0.07 * Math.max(0, -Math.cos(ph)) * walk;
+  feet[0].position.z = 0.44 + 0.16 * Math.sin(ph) * walk; feet[0].position.y = 0.07 * Math.max(0, Math.cos(ph)) * walk;
+  feet[1].position.z = 0.44 - 0.16 * Math.sin(ph) * walk; feet[1].position.y = 0.07 * Math.max(0, -Math.cos(ph)) * walk;
   // alas
   const wFall = 1 - smooth(FALL - 0.1, FALL + 0.25, t), flap = Math.sin(t * 20) * 0.35;
   const w1 = win(a, 0.0, c.wave1End), w2 = win(a, c.nos, c.nosEnd), wS = win(a, c.disfruta, c.disfrutaEnd);
   const wF = win(a, c.recarga, c.recargaEnd), wFF = win(a, fe, 99, 0.2);
-  let rR = 0.14 + 0.03 * Math.sin(t * 3) + 0.3 * walk * (0.5 + 0.5 * Math.sin(ph)), rL = 0.14 + 0.03 * Math.sin(t * 3 + 1) + 0.3 * walk * (0.5 - 0.5 * Math.sin(ph));
+  let rR = 0.06 + 0.03 * Math.sin(t * 3) + 0.3 * walk * (0.5 + 0.5 * Math.sin(ph)), rL = 0.06 + 0.03 * Math.sin(t * 3 + 1) + 0.3 * walk * (0.5 - 0.5 * Math.sin(ph));
   rR += wFall * (1.7 + flap); rL += wFall * (1.7 + flap);
   rR += w1 * (2.1 + 0.28 * Math.sin(a * 8.5));
   rL += w2 * (2.1 + 0.28 * Math.sin(a * 8.5));
